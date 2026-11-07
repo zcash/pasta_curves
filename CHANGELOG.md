@@ -7,6 +7,11 @@ and this project adheres to Rust's notion of
 
 ## [Unreleased]
 
+### Changed
+- Public point batch decoding uses four-lane AVX2 square-root arithmetic on
+  x86-64 with `asm` and `sqrt-table` when runtime CPU and OS state checks permit
+  it. Unsupported environments retain the scalar backend.
+
 ## [0.6.4] - 2026-11-25
 ### Added
 - `multicore` feature flag, which enables `rayon`-based parallelism inside
