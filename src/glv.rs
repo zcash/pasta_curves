@@ -107,6 +107,8 @@ pub(crate) mod fixed_base;
 #[cfg(feature = "glv")]
 pub(crate) mod msm;
 
+// The sealed trait is unnameable outside the crate, so its crate-private AVX2 types stay hidden.
+#[allow(private_interfaces)]
 mod private {
     #[cfg(feature = "glv")]
     use crate::arithmetic::{CurveAffine, CurveExt};
