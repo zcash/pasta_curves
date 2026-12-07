@@ -1,14 +1,16 @@
 //! Helpers shared by the tests of the operations: the inputs that stress the
 //! arithmetic at the limits of its documented bounds (anywhere below `2p`,
 //! including the limb pattern that maximizes every column sum, which random
-//! inputs essentially never produce), and the check of a vector result.
+//! inputs essentially never produce), a strategy that draws such inputs for
+//! the property tests, and the check of a vector result.
 
 use core::arch::x86_64::*;
 use ff::Field;
+use proptest::prelude::*;
 use std::{vec, vec::Vec};
 use subtle::ConstantTimeEq;
 
-use super::lanes::{BITS, L, V, unpack};
+use super::lanes::{BITS, L, MASK, V, unpack};
 
 pub(super) const P_PALLAS: [u64; 4] = [0x992d30ed00000001, 0x224698fc094cf91b, 0, 1 << 62];
 pub(super) const P_VESTA: [u64; 4] = [0x8c46eb2100000001, 0x224698fc0994a8dd, 0, 1 << 62];
@@ -122,4 +124,47 @@ pub(super) fn edge_vectors(p: &[u64; 4]) -> Vec<[[u64; 4]; 4]> {
         .chunks(4)
         .map(|c| core::array::from_fn(|k| c[k % c.len()]))
         .collect()
+}
+
+/// The integer whose radix-2^29 limbs are `low` (limbs 0 to 7) and `top` (limb 8).
+fn from_limbs29(low: &[u64; 8], top: u64) -> [u64; 4] {
+    let mut out = [0u64; 4];
+    for (i, &limb) in low.iter().chain([&top]).enumerate() {
+        let bit = i * BITS as usize;
+        let (w, s) = (bit / 64, bit % 64);
+        out[w] |= limb << s;
+        if s + BITS as usize > 64 && w + 1 < 4 {
+            out[w + 1] |= limb >> (64 - s);
+        }
+    }
+    out
+}
+
+/// Integers below `2p`, the inputs `mul` and `sqr` accept: uniform ones, ones
+/// built from extreme radix-2^29 limbs (which give the largest column sums),
+/// and the edge values.
+pub(super) fn below_2p(p: [u64; 4]) -> BoxedStrategy<[u64; 4]> {
+    let two_p = add(&p, &p);
+    // Every candidate is below 4p, so one subtraction brings it below 2p.
+    let fold = move |x: [u64; 4]| if lt(&x, &two_p) { x } else { sub(&x, &two_p) };
+    let limb = prop_oneof![Just(0), Just(1), Just(MASK - 1), Just(MASK), 0..=MASK];
+    let top = prop_oneof![
+        Just(0),
+        Just(1 << 22),
+        Just((1 << 23) - 1),
+        Just(1 << 23),
+        0..=1u64 << 23
+    ];
+    prop_oneof![
+        any::<[u64; 4]>().prop_map(fold),
+        (proptest::array::uniform8(limb), top)
+            .prop_map(move |(low, top)| fold(from_limbs29(&low, top))),
+        proptest::sample::select(edge_values(&p)),
+    ]
+    .boxed()
+}
+
+/// Vectors of four integers below `2p`.
+pub(super) fn vector_below_2p(p: [u64; 4]) -> impl Strategy<Value = [[u64; 4]; 4]> {
+    proptest::array::uniform4(below_2p(p))
 }
