@@ -7,7 +7,10 @@ use proptest::prelude::*;
 use rand::{Rng, SeedableRng};
 use rand_xorshift::XorShiftRng;
 
-fn check<C: CurveAffine<Repr = [u8; 32]>>() {
+fn check<C>()
+where
+    C: CurveAffine<Repr = [u8; 32]>,
+{
     let mut rng = XorShiftRng::from_seed([19; 16]);
     let mut encodings = vec![[0; 32], [255; 32]];
     let mut signed_zero = [0; 32];
@@ -51,7 +54,10 @@ fn batch_decode_matches_scalar_pallas_and_vesta() {
 /// random bytes (mostly noncanonical or nonsquare x), the identity and its
 /// signed twin, all ones, and the largest canonical x and the two above it,
 /// with either sign.
-fn encoding<C: CurveAffine<Repr = [u8; 32]>>() -> BoxedStrategy<[u8; 32]> {
+fn encoding<C>() -> BoxedStrategy<[u8; 32]>
+where
+    C: CurveAffine<Repr = [u8; 32]>,
+{
     let mut specials = vec![[0; 32], [255; 32]];
     let mut signed_zero = [0; 32];
     signed_zero[31] = 128;
@@ -81,7 +87,10 @@ fn encoding<C: CurveAffine<Repr = [u8; 32]>>() -> BoxedStrategy<[u8; 32]> {
 }
 
 /// Each encoding of a batch decodes as `from_bytes` decodes it alone.
-fn matches_from_bytes<C: CurveAffine<Repr = [u8; 32]>>(encodings: Vec<[u8; 32]>) {
+fn matches_from_bytes<C>(encodings: Vec<[u8; 32]>)
+where
+    C: CurveAffine<Repr = [u8; 32]>,
+{
     let expected: Vec<Option<C>> = encodings
         .iter()
         .map(|bytes| Option::<C>::from(C::from_bytes(bytes)))
@@ -93,7 +102,10 @@ fn matches_from_bytes<C: CurveAffine<Repr = [u8; 32]>>(encodings: Vec<[u8; 32]>)
 /// results for `a` followed by those for `b`. Up to 19 encodings each, so the
 /// concatenation crosses the decoder's chunk boundaries and every remainder
 /// size it pads, on both sides.
-fn concatenation<C: CurveAffine<Repr = [u8; 32]>>(a: Vec<[u8; 32]>, b: Vec<[u8; 32]>) {
+fn concatenation<C>(a: Vec<[u8; 32]>, b: Vec<[u8; 32]>)
+where
+    C: CurveAffine<Repr = [u8; 32]>,
+{
     let ab: Vec<[u8; 32]> = a.iter().chain(&b).copied().collect();
     let mut expected = C::batch_decode_vartime(&a);
     expected.extend(C::batch_decode_vartime(&b));

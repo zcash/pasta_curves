@@ -74,11 +74,17 @@ impl Vectors for Avx2 {
         out.copy_from_slice(&lanes::unpack(v));
     }
 
-    fn mul<F: PastaField>(a: &lanes::V, b: &lanes::V) -> lanes::V {
+    fn mul<F>(a: &lanes::V, b: &lanes::V) -> lanes::V
+    where
+        F: PastaField,
+    {
         mul::mul::<F>(a, b)
     }
 
-    fn square<F: PastaField>(a: &lanes::V) -> lanes::V {
+    fn square<F>(a: &lanes::V) -> lanes::V
+    where
+        F: PastaField,
+    {
         square::sqr::<F>(a)
     }
 }

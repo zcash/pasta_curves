@@ -111,7 +111,10 @@ if_not_ext! {
 /// `None` without an extension, or when `K` is not one or two vectors.
 #[cfg(feature = "sqrt-table")]
 #[inline]
-pub(crate) fn sqrt_chain<F: PastaField, const K: usize>(u: &[F; K]) -> Option<[[F; K]; 5]> {
+pub(crate) fn sqrt_chain<F, const K: usize>(u: &[F; K]) -> Option<[[F; K]; 5]>
+where
+    F: PastaField,
+{
     if_ext! {{
         // Through the concrete sizes, so that the driver's check of `N` holds.
         const TWO: usize = 2 * LANES;
@@ -136,7 +139,10 @@ pub(crate) fn sqrt_chain<F: PastaField, const K: usize>(u: &[F; K]) -> Option<[[
 ext_gate! { attr_without allow(dead_code);
     /// A Pasta field, as the extensions see it. Only the extensions read it, so
     /// it is unused without one.
-    pub(crate) trait PastaField: ff::PrimeField {
+    pub(crate) trait PastaField
+    where
+        Self: ff::PrimeField,
+    {
         /// The modulus, as little-endian 64-bit limbs.
         const MODULUS_LIMBS: Limbs;
         /// The addition chain of `(t - 1) / 2`, where `p - 1 = 2^32 t`.
@@ -171,21 +177,31 @@ if_ext! {
         fn unpack(v: &Self::Vector, out: &mut [Limbs]);
         /// Lane-wise Montgomery product modulo `F`'s modulus, below `2p` for
         /// inputs below `2p`.
-        fn mul<F: PastaField>(a: &Self::Vector, b: &Self::Vector) -> Self::Vector;
+        fn mul<F>(a: &Self::Vector, b: &Self::Vector) -> Self::Vector
+        where
+            F: PastaField;
         /// Lane-wise Montgomery square, with the bounds of [`Self::mul`].
-        fn square<F: PastaField>(a: &Self::Vector) -> Self::Vector;
+        fn square<F>(a: &Self::Vector) -> Self::Vector
+        where
+            F: PastaField;
     }
 
     /// The square-root exponentiation on one extension.
     ///
     /// The provided method runs the chain shared by every extension over the
     /// extension's [`Vectors`]; an extension may override it with its own.
-    pub(crate) trait Sqrt: Vectors + Sized {
+    pub(crate) trait Sqrt
+    where
+        Self: Vectors + Sized,
+    {
         /// The square-root exponentiation of `N = G * LANES` field elements:
         /// `[uv, x0, x1, x2, x3]`, where `v = u^((t-1)/2)`, `x3 = uv * v`, and
         /// `x2`, `x1`, `x0` are `x3` squared 8, 16 and 24 times, the inputs
         /// of the table-driven square-root finish.
-        fn sqrt_chain<F: PastaField, const G: usize, const N: usize>(u: &[F; N]) -> [[F; N]; 5] {
+        fn sqrt_chain<F, const G: usize, const N: usize>(u: &[F; N]) -> [[F; N]; 5]
+        where
+            F: PastaField,
+        {
             sqrt::sqrt_chain::<Self, F, G, N>(u)
         }
     }

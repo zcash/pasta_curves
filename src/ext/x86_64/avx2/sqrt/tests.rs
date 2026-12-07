@@ -55,7 +55,10 @@ sqrt_tests!(vesta_base_edges, crate::Fq, P_VESTA);
 
 /// Field elements: uniform ones, and ones whose Montgomery limbs are any
 /// value below `2p` once normalized, which reaches the limbs near `p`.
-fn element<F: PastaField>(p: Limbs, from_u512: fn([u64; 8]) -> F) -> BoxedStrategy<F> {
+fn element<F>(p: Limbs, from_u512: fn([u64; 8]) -> F) -> BoxedStrategy<F>
+where
+    F: PastaField,
+{
     prop_oneof![
         any::<[u64; 8]>().prop_map(from_u512),
         below_2p(p).prop_map(F::from_limbs_lazy),
@@ -65,7 +68,10 @@ fn element<F: PastaField>(p: Limbs, from_u512: fn([u64; 8]) -> F) -> BoxedStrate
 
 /// The square-root exponentiation of `K` elements on AVX2 gives exactly the
 /// scalar chain's `[uv, x0, x1, x2, x3]`.
-fn chain_matches_scalar<F: PastaField + SqrtTableHelpers, const K: usize>(u: [F; K]) {
+fn chain_matches_scalar<F, const K: usize>(u: [F; K])
+where
+    F: PastaField + SqrtTableHelpers,
+{
     let sqr_n = |x: F, n: u32| (0..n).fold(x, |x, _| x.square());
     let expected: [[F; K]; 5] = {
         let v = u.map(|u| u.pow_by_t_minus1_over2());

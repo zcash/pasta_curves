@@ -7,7 +7,10 @@ use crate::ext::PastaField;
 
 /// Lane-wise Montgomery product.
 #[inline]
-pub(super) fn mul<F: PastaField>(a: &V, b: &V) -> V {
+pub(super) fn mul<F>(a: &V, b: &V) -> V
+where
+    F: PastaField,
+{
     // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
     // bounds are documented above.
     unsafe {

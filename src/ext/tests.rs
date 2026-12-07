@@ -5,7 +5,10 @@ use super::{LANES, PastaField, sqrt_chain};
 
 /// `sqrt_chain` takes `K` elements exactly when an extension is in use and
 /// they fill one or two of its vectors.
-fn takes<F: PastaField, const K: usize>() {
+fn takes<F, const K: usize>()
+where
+    F: PastaField,
+{
     let taken = sqrt_chain(&[F::ONE; K]).is_some();
     assert_eq!(
         taken,

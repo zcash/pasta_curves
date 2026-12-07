@@ -37,12 +37,10 @@ mul_tests!(vesta_base_edges, crate::Fq, P_VESTA);
 
 /// `mul` on one pair of vectors: each lane is the Montgomery product modulo `p`,
 /// with every limb in its bound and the value below `2p`.
-fn mul_law<F: PastaField + ConstantTimeEq>(
-    p: &Limbs,
-    int: fn(Limbs) -> F,
-    a: [Limbs; 4],
-    b: [Limbs; 4],
-) {
+fn mul_law<F>(p: &Limbs, int: fn(Limbs) -> F, a: [Limbs; 4], b: [Limbs; 4])
+where
+    F: PastaField + ConstantTimeEq,
+{
     let r_prime_inv = F::from(2).pow_vartime([261]).invert().unwrap();
     let m = mul::<F>(&pack(&a), &pack(&b));
     let expected = core::array::from_fn(|k| int(a[k]) * int(b[k]) * r_prime_inv);
@@ -63,7 +61,10 @@ proptest::proptest! {
 
 /// The lanes of `mul` are independent: permuting the lanes of both inputs
 /// permutes the lanes of the result, limb for limb.
-fn mul_lanes_independent<F: PastaField>(a: [Limbs; 4], b: [Limbs; 4], perm: [usize; 4]) {
+fn mul_lanes_independent<F>(a: [Limbs; 4], b: [Limbs; 4], perm: [usize; 4])
+where
+    F: PastaField,
+{
     let m = raw_limbs(&mul::<F>(&pack(&a), &pack(&b)));
     let permuted = raw_limbs(&mul::<F>(
         &pack(&permute(&a, &perm)),

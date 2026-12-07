@@ -7,7 +7,10 @@ use crate::ext::PastaField;
 
 /// Lane-wise Montgomery square.
 #[inline]
-pub(super) fn sqr<F: PastaField>(a: &V) -> V {
+pub(super) fn sqr<F>(a: &V) -> V
+where
+    F: PastaField,
+{
     // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
     // bounds are documented above.
     unsafe {

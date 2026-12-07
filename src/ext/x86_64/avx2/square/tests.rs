@@ -34,7 +34,10 @@ square_tests!(vesta_base_edges, crate::Fq, P_VESTA);
 /// `sqr` reduces the same product as `mul` of a vector by itself, with the
 /// same digits, so the two agree limb for limb, before any normalization: a
 /// difference is a mistake in the doubled cross products that only `sqr` has.
-fn square_is_mul<F: PastaField>(a: [Limbs; 4]) {
+fn square_is_mul<F>(a: [Limbs; 4])
+where
+    F: PastaField,
+{
     let va = pack(&a);
     assert_eq!(raw_limbs(&sqr::<F>(&va)), raw_limbs(&mul::<F>(&va, &va)));
 }
@@ -53,7 +56,10 @@ proptest::proptest! {
 
 /// The lanes of `sqr` are independent: permuting the lanes of the input
 /// permutes the lanes of the result, limb for limb.
-fn square_lanes_independent<F: PastaField>(a: [Limbs; 4], perm: [usize; 4]) {
+fn square_lanes_independent<F>(a: [Limbs; 4], perm: [usize; 4])
+where
+    F: PastaField,
+{
     let sq = raw_limbs(&sqr::<F>(&pack(&a)));
     let permuted = raw_limbs(&sqr::<F>(&pack(&permute(&a, &perm))));
     assert_eq!(permuted, sq.map(|limb| permute(&limb, &perm)));

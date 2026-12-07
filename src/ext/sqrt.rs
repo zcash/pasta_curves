@@ -11,9 +11,11 @@ use crate::limbs::Limbs;
 /// Returns `[uv, x0, x1, x2, x3]`, where `v = u^((t-1)/2)`, `x3 = uv * v`, and
 /// `x2`, `x1`, `x0` are `x3` squared 8, 16 and 24 times: the inputs of the
 /// table-driven square-root finish.
-pub(crate) fn sqrt_chain<B: Vectors, F: PastaField, const G: usize, const N: usize>(
-    u: &[F; N],
-) -> [[F; N]; 5] {
+pub(crate) fn sqrt_chain<B, F, const G: usize, const N: usize>(u: &[F; N]) -> [[F; N]; 5]
+where
+    B: Vectors,
+    F: PastaField,
+{
     const { assert!(N == G * B::LANES) };
     const { assert!(B::RADIX_BITS >= 256) };
     let lanes = B::LANES;

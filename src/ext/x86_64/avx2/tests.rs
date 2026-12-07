@@ -100,12 +100,11 @@ pub(super) fn raw_limbs(v: &V) -> [[u64; 4]; L] {
 /// Checks a `mul` or `sqr` result: every limb within its bound, every lane
 /// below `2p`, and each lane equal to `expected` once read as an `R'`-domain
 /// residue by `int`.
-pub(super) fn check<F: Field + ConstantTimeEq>(
-    out: &V,
-    expected: &[F; 4],
-    p: &Limbs,
-    int: impl Fn(Limbs) -> F,
-) {
+pub(super) fn check<F, I>(out: &V, expected: &[F; 4], p: &Limbs, int: I)
+where
+    F: Field + ConstantTimeEq,
+    I: Fn(Limbs) -> F,
+{
     let two_p = add(p, p);
     let raw = raw_limbs(out);
     for lane in 0..4 {
@@ -181,7 +180,10 @@ pub(super) fn lane_permutation() -> impl Strategy<Value = [usize; 4]> {
 
 /// The lanes of `x` reordered by `perm`: lane `k` of the result is lane
 /// `perm[k]` of `x`.
-pub(super) fn permute<T: Copy>(x: &[T; 4], perm: &[usize; 4]) -> [T; 4] {
+pub(super) fn permute<T>(x: &[T; 4], perm: &[usize; 4]) -> [T; 4]
+where
+    T: Copy,
+{
     core::array::from_fn(|k| x[perm[k]])
 }
 
