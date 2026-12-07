@@ -380,16 +380,9 @@ impl<F: SqrtTableHelpers> SqrtTables<F> {
     ))]
     pub fn sqrt_alt_avx2<const G: usize, const N: usize>(&self, u: &[F; N]) -> [(Choice, F); N]
     where
-        F: crate::ext::x86_64::avx2::Avx2Chain,
+        F: crate::ext::PastaField,
     {
-        assert_eq!(N, 4 * G);
-        let mut lanes = [[[0u64; 4]; 4]; G];
-        for (k, u) in u.iter().enumerate() {
-            lanes[k / 4][k % 4] = u.limbs();
-        }
-        let out = F::sqrt_chain::<G>(&lanes);
-        let [uv, x0, x1, x2, x3] =
-            out.map(|v| core::array::from_fn::<F, N, _>(|k| F::from_limbs_lazy(v[k / 4][k % 4])));
+        let [uv, x0, x1, x2, x3] = crate::ext::x86_64::avx2::sqrt_chain::<F, G, N>(u);
         core::array::from_fn(|k| {
             let res = self.sqrt_finish(&uv[k], &x0[k], &x1[k], &x2[k], &x3[k]);
             let sq = res.square();

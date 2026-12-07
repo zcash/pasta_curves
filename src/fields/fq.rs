@@ -1525,54 +1525,40 @@ impl Fq {
     target_feature = "avx2",
     not(pasta_curves_noasm)
 ))]
-impl crate::ext::x86_64::avx2::Avx2Chain for Fq {
+impl crate::ext::PastaField for Fq {
+    const MODULUS_LIMBS: [u64; 4] = MODULUS.0;
+    // The addition chain of `pow_by_t_minus1_over2`, as (squarings, power).
+    const SQRT_CHAIN: &'static [(u32, u32)] = &[
+        (129, 1),
+        (7, 9),
+        (7, 13),
+        (4, 3),
+        (6, 7),
+        (3, 7),
+        (10, 9),
+        (4, 9),
+        (5, 9),
+        (5, 9),
+        (3, 9),
+        (4, 11),
+        (4, 11),
+        (5, 3),
+        (4, 1),
+        (5, 3),
+        (4, 7),
+        (5, 11),
+        (3, 1),
+    ];
+    const SQRT_FINAL_SQUARINGS: u32 = 4;
+
     fn limbs(&self) -> [u64; 4] {
         self.0
     }
 
     fn from_limbs_lazy(limbs: [u64; 4]) -> Self {
-        // The AVX2 output is below 2p, so one eager subtraction normalizes it.
+        // The extensions' output is below 2p, so one eager subtraction normalizes it.
         // Use the portable operation: assembly requires canonical inputs.
         Fq(limbs).sub_portable(&MODULUS)
-    }
-
-    fn sqrt_chain<const G: usize>(
-        u: &crate::ext::x86_64::avx2::Lanes<G>,
-    ) -> [crate::ext::x86_64::avx2::Lanes<G>; 5] {
-        // The addition chain of `pow_by_t_minus1_over2`, as (squarings, power).
-        const STEPS: &[(u32, u32)] = &[
-            (129, 1),
-            (7, 9),
-            (7, 13),
-            (4, 3),
-            (6, 7),
-            (3, 7),
-            (10, 9),
-            (4, 9),
-            (5, 9),
-            (5, 9),
-            (3, 9),
-            (4, 11),
-            (4, 11),
-            (5, 3),
-            (4, 1),
-            (5, 3),
-            (4, 7),
-            (5, 11),
-            (3, 1),
-        ];
-        // 2^266 mod p: R' = 2^261 squared, divided by R = 2^256.
-        let c_in = (Fq::from_raw(R.0) * Fq::from(1 << 10)).to_repr();
-        let c_in = core::array::from_fn(|i| {
-            u64::from_le_bytes(c_in[8 * i..8 * i + 8].try_into().unwrap())
-        });
-        crate::ext::x86_64::avx2::sqrt_chain::<
-            { MODULUS.0[0] },
-            { MODULUS.0[1] },
-            { MODULUS.0[2] },
-            { MODULUS.0[3] },
-            G,
-        >(u, &c_in, &R.0, STEPS, 4)
     }
 }
 

@@ -3,7 +3,7 @@ use std::vec::Vec;
 use subtle::ConstantTimeEq;
 
 use super::super::tests::{P_PALLAS, P_VESTA, edge_values, lt};
-use super::Avx2Chain;
+use crate::ext::PastaField;
 
 macro_rules! sqrt_tests {
     ($name:ident, $field:ty, $p:expr) => {

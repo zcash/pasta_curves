@@ -3,14 +3,15 @@
 use core::arch::x86_64::*;
 
 use super::lanes::{BITS, L, MASK, V, pasta_limbs29};
+use crate::ext::PastaField;
 
 /// Lane-wise Montgomery square.
 #[inline]
-pub(super) fn sqr<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V) -> V {
+pub(super) fn sqr<F: PastaField>(a: &V) -> V {
     // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
     // bounds are documented above.
     unsafe {
-        let p = const { pasta_limbs29(&[P0, P1, P2, P3]) };
+        let p = const { pasta_limbs29(&F::MODULUS_LIMBS) };
         {
             let mask = _mm256_set1_epi64x(MASK as i64);
             let zero = _mm256_setzero_si256();
@@ -234,21 +235,6 @@ pub(super) fn sqr<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a:
             V(out)
         }
     }
-}
-
-/// Lane-wise `a^(2^n)` over `G` vectors.
-#[inline]
-pub(super) fn sqr_n<const P0: u64, const P1: u64, const P2: u64, const P3: u64, const G: usize>(
-    a: &[V; G],
-    n: u32,
-) -> [V; G] {
-    let mut t = *a;
-    for _ in 0..n {
-        for v in t.iter_mut() {
-            *v = sqr::<P0, P1, P2, P3>(v);
-        }
-    }
-    t
 }
 
 #[cfg(test)]

@@ -18,7 +18,7 @@ macro_rules! mul_tests {
             for a in &edges {
                 let va = pack(a);
                 for b in &edges {
-                    let m = mul::<{ P[0] }, { P[1] }, { P[2] }, { P[3] }>(&va, &pack(b));
+                    let m = mul::<F>(&va, &pack(b));
                     let expected = core::array::from_fn(|k| int(a[k]) * int(b[k]) * r_prime_inv);
                     check(&m, &expected, &P, int);
                 }

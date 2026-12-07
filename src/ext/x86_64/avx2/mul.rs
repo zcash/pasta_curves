@@ -3,14 +3,15 @@
 use core::arch::x86_64::*;
 
 use super::lanes::{BITS, L, MASK, V, pasta_limbs29};
+use crate::ext::PastaField;
 
 /// Lane-wise Montgomery product.
 #[inline]
-pub(super) fn mul<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V, b: &V) -> V {
+pub(super) fn mul<F: PastaField>(a: &V, b: &V) -> V {
     // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
     // bounds are documented above.
     unsafe {
-        let p = const { pasta_limbs29(&[P0, P1, P2, P3]) };
+        let p = const { pasta_limbs29(&F::MODULUS_LIMBS) };
         {
             let mask = _mm256_set1_epi64x(MASK as i64);
             let zero = _mm256_setzero_si256();
@@ -333,19 +334,6 @@ pub(super) fn mul<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a:
             V(out)
         }
     }
-}
-
-/// Lane-wise products over `G` vectors.
-#[inline]
-pub(super) fn mul_g<const P0: u64, const P1: u64, const P2: u64, const P3: u64, const G: usize>(
-    a: &[V; G],
-    b: &[V; G],
-) -> [V; G] {
-    let mut t = *a;
-    for (t, b) in t.iter_mut().zip(b) {
-        *t = mul::<P0, P1, P2, P3>(t, b);
-    }
-    t
 }
 
 #[cfg(test)]

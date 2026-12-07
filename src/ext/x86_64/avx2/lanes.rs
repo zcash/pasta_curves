@@ -8,10 +8,7 @@ pub(super) const MASK: u64 = (1 << BITS) - 1;
 
 /// Four field elements, limb-major.
 #[derive(Clone, Copy)]
-pub(super) struct V(pub(super) [__m256i; L]);
-
-/// Little-endian 256-bit integers, four per vector, `G` vectors.
-pub(crate) type Lanes<const G: usize> = [[[u64; 4]; 4]; G];
+pub(crate) struct V(pub(super) [__m256i; L]);
 
 /// Converts a little-endian 256-bit integer to radix 2^29.
 pub(super) const fn to29(x: &[u64; 4]) -> [u64; L] {

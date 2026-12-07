@@ -15,7 +15,7 @@ macro_rules! square_tests {
             let int = |x: [u64; 4]| F::from_raw(x);
             let r_prime_inv = F::from(2).pow_vartime([261]).invert().unwrap();
             for a in edge_vectors(&P) {
-                let sq = sqr::<{ P[0] }, { P[1] }, { P[2] }, { P[3] }>(&pack(&a));
+                let sq = sqr::<F>(&pack(&a));
                 let expected = core::array::from_fn(|k| int(a[k]).square() * r_prime_inv);
                 check(&sq, &expected, &P, int);
             }
