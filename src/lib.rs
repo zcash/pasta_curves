@@ -36,6 +36,7 @@ mod test_fields;
 #[macro_use]
 mod macros;
 mod curves;
+mod ext;
 mod fields;
 mod scalar_mul;
 

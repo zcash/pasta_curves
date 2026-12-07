@@ -1530,7 +1530,7 @@ impl Fp {
     target_feature = "avx2",
     not(pasta_curves_noasm)
 ))]
-impl crate::arithmetic::avx2_sqrt::Avx2Chain for Fp {
+impl crate::ext::x86_64::avx2::Avx2Chain for Fp {
     fn limbs(&self) -> [u64; 4] {
         self.0
     }
@@ -1542,8 +1542,8 @@ impl crate::arithmetic::avx2_sqrt::Avx2Chain for Fp {
     }
 
     fn sqrt_chain<const G: usize>(
-        u: &crate::arithmetic::avx2_sqrt::Lanes<G>,
-    ) -> [crate::arithmetic::avx2_sqrt::Lanes<G>; 5] {
+        u: &crate::ext::x86_64::avx2::Lanes<G>,
+    ) -> [crate::ext::x86_64::avx2::Lanes<G>; 5] {
         // The addition chain of `pow_by_t_minus1_over2`, as (squarings, power).
         const STEPS: &[(u32, u32)] = &[
             (129, 1),
@@ -1571,7 +1571,7 @@ impl crate::arithmetic::avx2_sqrt::Avx2Chain for Fp {
         let c_in = core::array::from_fn(|i| {
             u64::from_le_bytes(c_in[8 * i..8 * i + 8].try_into().unwrap())
         });
-        crate::arithmetic::avx2_sqrt::sqrt_chain::<
+        crate::ext::x86_64::avx2::sqrt_chain::<
             { MODULUS.0[0] },
             { MODULUS.0[1] },
             { MODULUS.0[2] },

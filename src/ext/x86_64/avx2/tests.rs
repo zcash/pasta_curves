@@ -1,0 +1,125 @@
+//! Helpers shared by the tests of the operations: the inputs that stress the
+//! arithmetic at the limits of its documented bounds (anywhere below `2p`,
+//! including the limb pattern that maximizes every column sum, which random
+//! inputs essentially never produce), and the check of a vector result.
+
+use core::arch::x86_64::*;
+use ff::Field;
+use std::{vec, vec::Vec};
+use subtle::ConstantTimeEq;
+
+use super::lanes::{BITS, L, V, unpack};
+
+pub(super) const P_PALLAS: [u64; 4] = [0x992d30ed00000001, 0x224698fc094cf91b, 0, 1 << 62];
+pub(super) const P_VESTA: [u64; 4] = [0x8c46eb2100000001, 0x224698fc0994a8dd, 0, 1 << 62];
+
+pub(super) fn add(a: &[u64; 4], b: &[u64; 4]) -> [u64; 4] {
+    let mut out = [0; 4];
+    let mut carry = 0u128;
+    for i in 0..4 {
+        let t = a[i] as u128 + b[i] as u128 + carry;
+        out[i] = t as u64;
+        carry = t >> 64;
+    }
+    assert_eq!(carry, 0);
+    out
+}
+
+pub(super) fn sub(a: &[u64; 4], b: &[u64; 4]) -> [u64; 4] {
+    let mut out = [0; 4];
+    let mut borrow = 0i128;
+    for i in 0..4 {
+        let t = a[i] as i128 - b[i] as i128 - borrow;
+        out[i] = t as u64;
+        borrow = (t < 0) as i128;
+    }
+    assert_eq!(borrow, 0);
+    out
+}
+
+pub(super) fn lt(a: &[u64; 4], b: &[u64; 4]) -> bool {
+    (0..4)
+        .rev()
+        .find(|&i| a[i] != b[i])
+        .is_some_and(|i| a[i] < b[i])
+}
+
+pub(super) fn pow2(k: usize) -> [u64; 4] {
+    let mut out = [0; 4];
+    out[k / 64] = 1 << (k % 64);
+    out
+}
+
+/// Integers below `2p` that stress the column sums and the `2p` bound.
+pub(super) fn edge_values(p: &[u64; 4]) -> Vec<[u64; 4]> {
+    let one = [1, 0, 0, 0];
+    let two_p = add(p, p);
+    let mut v = vec![
+        [0; 4],
+        one,
+        sub(p, &one),
+        *p,
+        add(p, &one),
+        sub(&two_p, &one),
+        sub(&two_p, &[2, 0, 0, 0]),
+    ];
+    // Limbs 0 to 7 all at 2^29 - 1 under each top limb up to the largest
+    // that stays below 2p: the maximal column sums.
+    let low_ones = sub(&pow2(232), &one);
+    for top in [0u64, 1, (1 << 22) - 1, 1 << 22, (1 << 23) - 1] {
+        let x = add(&low_ones, &[0, 0, 0, top << 40]);
+        if lt(&x, &two_p) {
+            v.push(x);
+        }
+    }
+    for k in (0..255).step_by(17) {
+        if lt(&pow2(k), p) {
+            v.push(sub(&two_p, &add(&pow2(k), &one)));
+            v.push(sub(p, &pow2(k)));
+        }
+    }
+    v
+}
+
+/// The radix-2^29 limbs of `v`, unnormalized as `mul` and `sqr` leave them.
+pub(super) fn raw_limbs(v: &V) -> [[u64; 4]; L] {
+    let mut out = [[0u64; 4]; L];
+    for (dst, src) in out.iter_mut().zip(&v.0) {
+        // SAFETY: AVX2 is enabled for the whole build; this stores exactly the 32 bytes of
+        // `dst`.
+        unsafe { _mm256_storeu_si256(dst.as_mut_ptr() as *mut __m256i, *src) };
+    }
+    out
+}
+
+/// Checks a `mul` or `sqr` result: every limb within its bound, every lane
+/// below `2p`, and each lane equal to `expected` once read as an `R'`-domain
+/// residue by `int`.
+pub(super) fn check<F: Field + ConstantTimeEq>(
+    out: &V,
+    expected: &[F; 4],
+    p: &[u64; 4],
+    int: impl Fn([u64; 4]) -> F,
+) {
+    let two_p = add(p, p);
+    let raw = raw_limbs(out);
+    for lane in 0..4 {
+        for (i, limb) in raw.iter().enumerate() {
+            let bound = if i + 1 < L { 1 << BITS } else { 1 << 23 };
+            assert!(limb[lane] < bound, "limb {i} out of range");
+        }
+    }
+    let ints = unpack(out);
+    for lane in 0..4 {
+        assert!(lt(&ints[lane], &two_p), "result not below 2p");
+        assert!(bool::from(int(ints[lane]).ct_eq(&expected[lane])));
+    }
+}
+
+/// The edge values of `p` in vectors of four, the last one padded by repetition.
+pub(super) fn edge_vectors(p: &[u64; 4]) -> Vec<[[u64; 4]; 4]> {
+    edge_values(p)
+        .chunks(4)
+        .map(|c| core::array::from_fn(|k| c[k % c.len()]))
+        .collect()
+}

@@ -380,7 +380,7 @@ impl<F: SqrtTableHelpers> SqrtTables<F> {
     ))]
     pub fn sqrt_alt_avx2<const G: usize, const N: usize>(&self, u: &[F; N]) -> [(Choice, F); N]
     where
-        F: super::avx2_sqrt::Avx2Chain,
+        F: crate::ext::x86_64::avx2::Avx2Chain,
     {
         assert_eq!(N, 4 * G);
         let mut lanes = [[[0u64; 4]; 4]; G];

@@ -53,7 +53,7 @@ jobs:
         run: |
           grep -qw avx2 /proc/cpuinfo
           cargo test --verbose --release --all-features
-          cargo test --release --all-features --lib arithmetic::avx2_sqrt:: \
+          cargo test --release --all-features --lib ext::x86_64::avx2:: \
             | grep -E 'test result: ok\. [1-9][0-9]* passed'
       - name: Verify working directory is clean
         run: git diff --exit-code

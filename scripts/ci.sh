@@ -53,7 +53,7 @@ if [ "$(uname -m)" = x86_64 ] && { grep -qsw avx2 /proc/cpuinfo ||
   step "cargo test --release --all-features with AVX2 enabled, with the debug assertions"
   RUSTFLAGS="-C target-feature=+avx2" with_assertions cargo test --release --all-features
   RUSTFLAGS="-C target-feature=+avx2" with_assertions \
-    cargo test --release --all-features --lib arithmetic::avx2_sqrt:: |
+    cargo test --release --all-features --lib ext::x86_64::avx2:: |
     grep -E 'test result: ok\. [1-9][0-9]* passed'
 else
   skip "the tests with AVX2 enabled" "  run on an x86-64 host with AVX2"
