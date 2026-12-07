@@ -5,9 +5,7 @@ use super::{PastaField, Vectors};
 /// The square-root exponentiation of `N = G * B::LANES` field elements, in `G`
 /// vectors of extension `B`.
 ///
-/// The chain of `F` (see [`PastaField::SQRT_CHAIN`]) starts from `u`; each
-/// `(n, e)` step squares `n` times and multiplies by `u^e`, for `e` in {1, 3,
-/// 7, 9, 11, 13}, and [`PastaField::SQRT_FINAL_SQUARINGS`] squarings end it.
+/// Runs the addition chain of `F` (see [`PastaField::SQRT_CHAIN`]) from `u`.
 ///
 /// Returns `[uv, x0, x1, x2, x3]`, where `v = u^((t-1)/2)`, `x3 = uv * v`, and
 /// `x2`, `x1`, `x0` are `x3` squared 8, 16 and 24 times: the inputs of the
@@ -56,7 +54,7 @@ pub(crate) fn sqrt_chain<B: Vectors, F: PastaField, const G: usize, const N: usi
     let x11 = mul(&x9, &x2);
     let x13 = mul(&x11, &x2);
     let mut acc = x;
-    for &(n, e) in F::SQRT_CHAIN {
+    for &(n, e) in F::SQRT_CHAIN.steps {
         let by = match e {
             1 => &x,
             3 => &x3,
@@ -68,7 +66,7 @@ pub(crate) fn sqrt_chain<B: Vectors, F: PastaField, const G: usize, const N: usi
         };
         acc = mul(&sqr_n(&acc, n), by);
     }
-    let v = sqr_n(&acc, F::SQRT_FINAL_SQUARINGS);
+    let v = sqr_n(&acc, F::SQRT_CHAIN.final_squarings);
 
     let uv = mul(&x, &v);
     let x3 = mul(&uv, &v);

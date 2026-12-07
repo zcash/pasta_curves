@@ -1527,29 +1527,7 @@ impl Fq {
 ))]
 impl crate::ext::PastaField for Fq {
     const MODULUS_LIMBS: [u64; 4] = MODULUS.0;
-    // The addition chain of `pow_by_t_minus1_over2`, as (squarings, power).
-    const SQRT_CHAIN: &'static [(u32, u32)] = &[
-        (129, 1),
-        (7, 9),
-        (7, 13),
-        (4, 3),
-        (6, 7),
-        (3, 7),
-        (10, 9),
-        (4, 9),
-        (5, 9),
-        (5, 9),
-        (3, 9),
-        (4, 11),
-        (4, 11),
-        (5, 3),
-        (4, 1),
-        (5, 3),
-        (4, 7),
-        (5, 11),
-        (3, 1),
-    ];
-    const SQRT_FINAL_SQUARINGS: u32 = 4;
+    const SQRT_CHAIN: crate::ext::chain::Chain = crate::ext::chain::FQ;
 
     fn limbs(&self) -> [u64; 4] {
         self.0
