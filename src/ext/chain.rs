@@ -5,14 +5,17 @@
 //! computes `u^((t - 1) / 2)` where `p - 1 = 2^32 t`. The tests check the
 //! exponent that each chain computes against the modulus.
 
-/// An addition chain for `u^e`: starting from `u`, each `(n, k)` step squares
-/// `n` times and multiplies by `u^k`, for `k` in {1, 3, 7, 9, 11, 13}; then
-/// `final_squarings` squarings end it.
-pub(crate) struct Chain {
-    /// The `(squarings, power)` steps.
-    pub(crate) steps: &'static [(u32, u32)],
-    /// The squarings after the last step.
-    pub(crate) final_squarings: u32,
+ext_gate! { attr_without allow(dead_code);
+    /// An addition chain for `u^e`: starting from `u`, each `(n, k)` step squares
+    /// `n` times and multiplies by `u^k`, for `k` in {1, 3, 7, 9, 11, 13}; then
+    /// `final_squarings` squarings end it. Only the extensions and the tests
+    /// read it.
+    pub(crate) struct Chain {
+        /// The `(squarings, power)` steps.
+        pub(crate) steps: &'static [(u32, u32)],
+        /// The squarings after the last step.
+        pub(crate) final_squarings: u32,
+    }
 }
 
 /// The chain of `Fp`'s `pow_by_t_minus1_over2`.

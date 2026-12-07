@@ -879,23 +879,24 @@ macro_rules! new_curve_impl {
                     Self::decode_chunk::<8>(chunk, &mut out);
                 }
                 let rest = chunks.remainder();
-                let vectorized = cfg!(all(
-                    feature = "asm",
-                    target_arch = "x86_64",
-                    target_feature = "avx2",
-                    not(pasta_curves_noasm)
-                ));
-                match rest.len() {
+                // On a vector extension, a remainder of more than half a vector is
+                // padded to whole vectors (with 4 lanes: 3 to 4, and 5 to 7 to 8).
+                let lanes = crate::ext::LANES;
+                let len = if rest.len() > lanes / 2 {
+                    rest.len().next_multiple_of(lanes)
+                } else {
+                    rest.len()
+                };
+                match len {
                     0 => {}
                     1 => out.push(Self::from_bytes(&rest[0]).into()),
                     2 => Self::decode_chunk::<2>(rest, &mut out),
-                    3 if vectorized => Self::decode_chunk::<4>(rest, &mut out),
                     3 => Self::decode_chunk::<3>(rest, &mut out),
                     4 => Self::decode_chunk::<4>(rest, &mut out),
-                    5..=7 if vectorized => Self::decode_chunk::<8>(rest, &mut out),
                     5 => Self::decode_chunk::<5>(rest, &mut out),
                     6 => Self::decode_chunk::<6>(rest, &mut out),
-                    _ => Self::decode_chunk::<7>(rest, &mut out),
+                    7 => Self::decode_chunk::<7>(rest, &mut out),
+                    _ => Self::decode_chunk::<8>(rest, &mut out),
                 }
                 out
             }
@@ -919,7 +920,7 @@ macro_rules! new_curve_impl {
                 let rhs: [$base; K] = core::array::from_fn(|k| {
                     xs[k].sqr_n_mul_runtime(1, &xs[k]) + $name::curve_constant_b()
                 });
-                let roots = Self::square_roots(&rhs);
+                let roots = $base::sqrt_alt_lanes(&rhs);
                 for k in 0..chunk.len() {
                     let (is_square, y) = roots[k];
                     let (x, ysign) = (xs[k], ysigns[k]);
@@ -932,28 +933,6 @@ macro_rules! new_curve_impl {
                     );
                     out.push(CtOption::new(point, x_ok[k] & (is_identity | is_square)).into());
                 }
-            }
-
-            fn square_roots<const K: usize>(rhs: &[$base; K]) -> [(Choice, $base); K] {
-                #[cfg(all(
-                    feature = "asm",
-                    target_arch = "x86_64",
-                    target_feature = "avx2",
-                    not(pasta_curves_noasm)
-                ))]
-                {
-                    if K == 4 {
-                        let rhs: &[$base; 4] = rhs[..].try_into().unwrap();
-                        let roots = $base::sqrt_alt_avx2::<1, 4>(rhs);
-                        return core::array::from_fn(|k| roots[k]);
-                    }
-                    if K == 8 {
-                        let rhs: &[$base; 8] = rhs[..].try_into().unwrap();
-                        let roots = $base::sqrt_alt_avx2::<2, 8>(rhs);
-                        return core::array::from_fn(|k| roots[k]);
-                    }
-                }
-                $base::sqrt_alt_lanes(rhs)
             }
         }
 
@@ -1012,9 +991,9 @@ macro_rules! new_curve_impl {
             type CurveExt = $name;
 
             /// Decodes public compressed points with interleaved square-root chains; see
-            /// [`CurveAffine::batch_decode_vartime`]. With `asm` on x86-64, decoding also uses
-            /// AVX2 when the build enables it (`-C target-feature=+avx2`, or a `-C target-cpu`
-            /// that implies it); other builds and `--cfg pasta_curves_noasm` keep scalar chains.
+            /// [`CurveAffine::batch_decode_vartime`]. On x86-64, decoding also uses AVX2 when the
+            /// build enables it (`-C target-feature=+avx2`, or a `-C target-cpu` that implies it);
+            /// other builds and `--cfg pasta_curves_noasm` keep scalar chains.
             #[cfg(feature = "sqrt-table")]
             fn batch_decode_vartime(bytes: &[Self::Repr]) -> alloc::vec::Vec<Option<Self>> {
                 Self::batch_from_bytes_vartime(bytes)

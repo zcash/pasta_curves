@@ -350,44 +350,31 @@ impl<F: SqrtTableHelpers> SqrtTables<F> {
     }
 
     /// Computes independent square roots with interleaved dependency chains.
-    pub(crate) fn sqrt_alt_lanes<const K: usize>(&self, u: &[F; K]) -> [(Choice, F); K] {
-        let v = F::pow_by_t_minus1_over2_lanes(u);
-        let uv = mul_lanes(u, &v);
-        let x3 = mul_lanes(&uv, &v);
-        let mut x2 = x3;
-        F::sqr_n_lanes(&mut x2, 8);
-        let mut x1 = x2;
-        F::sqr_n_lanes(&mut x1, 8);
-        let mut x0 = x1;
-        F::sqr_n_lanes(&mut x0, 8);
+    ///
+    /// The exponentiation runs on the vector extension in use when it takes
+    /// `K` elements (see [`crate::ext::sqrt_chain`]); the table-driven finish
+    /// stays scalar.
+    pub(crate) fn sqrt_alt_lanes<const K: usize>(&self, u: &[F; K]) -> [(Choice, F); K]
+    where
+        F: crate::ext::PastaField,
+    {
+        let [uv, x0, x1, x2, x3] = crate::ext::sqrt_chain(u).unwrap_or_else(|| {
+            let v = F::pow_by_t_minus1_over2_lanes(u);
+            let uv = mul_lanes(u, &v);
+            let x3 = mul_lanes(&uv, &v);
+            let mut x2 = x3;
+            F::sqr_n_lanes(&mut x2, 8);
+            let mut x1 = x2;
+            F::sqr_n_lanes(&mut x1, 8);
+            let mut x0 = x1;
+            F::sqr_n_lanes(&mut x0, 8);
+            [uv, x0, x1, x2, x3]
+        });
         core::array::from_fn(|k| {
             let res = self.sqrt_finish(&uv[k], &x0[k], &x1[k], &x2[k], &x3[k]);
             let square = res.square();
             let is_square = (square - u[k]).is_zero();
             let is_nonsquare = (square - F::ROOT_OF_UNITY * u[k]).is_zero();
-            assert!(bool::from(u[k].is_zero() | (is_square ^ is_nonsquare)));
-            (is_square, res)
-        })
-    }
-
-    /// [`Self::sqrt_alt`] of `N = 4 * G` values, with the exponentiation in
-    /// four-way AVX2 lanes. The table-driven finish stays scalar.
-    #[cfg(all(
-        feature = "asm",
-        target_arch = "x86_64",
-        target_feature = "avx2",
-        not(pasta_curves_noasm)
-    ))]
-    pub fn sqrt_alt_avx2<const G: usize, const N: usize>(&self, u: &[F; N]) -> [(Choice, F); N]
-    where
-        F: crate::ext::PastaField,
-    {
-        let [uv, x0, x1, x2, x3] = crate::ext::x86_64::avx2::sqrt_chain::<F, G, N>(u);
-        core::array::from_fn(|k| {
-            let res = self.sqrt_finish(&uv[k], &x0[k], &x1[k], &x2[k], &x3[k]);
-            let sq = res.square();
-            let is_square = (sq - u[k]).is_zero();
-            let is_nonsquare = (sq - F::ROOT_OF_UNITY * u[k]).is_zero();
             assert!(bool::from(u[k].is_zero() | (is_square ^ is_nonsquare)));
             (is_square, res)
         })

@@ -7,12 +7,10 @@
 //!
 //! # Availability
 //!
-//! This module requires `asm` and `sqrt-table`, respects `pasta_curves_noasm`,
-//! and is compiled only when AVX2 is enabled for the whole build
-//! (`-C target-feature=+avx2`, or a `-C target-cpu` that implies it). The
-//! compiler then already assumes AVX2 everywhere, so no runtime check is needed.
-//! Builds without it, such as generic x86-64 releases, keep the scalar
-//! interleaved decoding.
+//! This module is compiled only when AVX2 is enabled for the whole build
+//! (`-C target-feature=+avx2`, or a `-C target-cpu` that implies it), as
+//! [`crate::ext`] describes. Builds without it, such as generic x86-64
+//! releases, keep the scalar interleaved decoding.
 //!
 //! # Arithmetic
 //!
@@ -50,8 +48,6 @@ mod lanes;
 mod mul;
 mod sqrt;
 mod square;
-
-pub(crate) use sqrt::sqrt_chain;
 
 use crate::ext::{PastaField, Vectors};
 

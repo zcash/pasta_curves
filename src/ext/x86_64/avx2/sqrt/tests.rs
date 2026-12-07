@@ -21,19 +21,25 @@ macro_rules! sqrt_tests {
                 assert_eq!(canonical, F::from_raw(value) * r_inv);
             }
 
-            // The whole chain against the scalar square root, on extreme
-            // canonical Montgomery limbs.
+            // The chain runs on AVX2 for one and two vectors, and not otherwise.
+            let u = [F::ONE; 8];
+            assert!(crate::ext::sqrt_chain(&u).is_some());
+            assert!(crate::ext::sqrt_chain::<F, 4>(&[F::ONE; 4]).is_some());
+            assert!(crate::ext::sqrt_chain::<F, 3>(&[F::ONE; 3]).is_none());
+
+            // The square roots against the scalar ones, on extreme canonical
+            // Montgomery limbs, in two vectors and in one.
             let canonical: Vec<[u64; 4]> = edges.into_iter().filter(|x| lt(x, &P)).collect();
             for us in canonical.chunks(8) {
                 let u: [F; 8] = core::array::from_fn(|k| F::from_limbs_lazy(us[k % us.len()]));
-                let got = F::sqrt_alt_avx2::<2, 8>(&u);
-                let portable = F::sqrt_alt_lanes(&u);
-                for (index, (u, (is_square, root))) in u.iter().zip(got).enumerate() {
+                let four: [F; 4] = core::array::from_fn(|k| u[k]);
+                let got = F::sqrt_alt_lanes(&u)
+                    .into_iter()
+                    .chain(F::sqrt_alt_lanes(&four));
+                for (u, (is_square, root)) in u.iter().chain(&four).zip(got) {
                     let (want_square, want_root) = u.sqrt_alt();
                     assert_eq!(bool::from(is_square), bool::from(want_square));
                     assert!(bool::from(root.ct_eq(&want_root)));
-                    assert_eq!(bool::from(portable[index].0), bool::from(want_square));
-                    assert!(bool::from(portable[index].1.ct_eq(&want_root)));
                 }
             }
         }

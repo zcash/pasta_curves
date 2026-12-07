@@ -440,7 +440,7 @@ impl Fq {
     }
 
     #[cfg_attr(not(feature = "uninline-portable"), inline(always))]
-    const fn sub_portable(&self, rhs: &Self) -> Self {
+    pub(crate) const fn sub_portable(&self, rhs: &Self) -> Self {
         let (d0, borrow) = sbb(self.0[0], rhs.0[0], 0);
         let (d1, borrow) = sbb(self.0[1], rhs.0[1], borrow);
         let (d2, borrow) = sbb(self.0[2], rhs.0[2], borrow);
@@ -1515,43 +1515,5 @@ fn asm_mul_rejects_non_canonical_lhs_in_debug() {
 impl Fq {
     pub(crate) fn sqrt_alt_lanes<const K: usize>(values: &[Self; K]) -> [(Choice, Self); K] {
         FQ_TABLES.sqrt_alt_lanes(values)
-    }
-}
-
-#[cfg(all(
-    feature = "asm",
-    feature = "sqrt-table",
-    target_arch = "x86_64",
-    target_feature = "avx2",
-    not(pasta_curves_noasm)
-))]
-impl crate::ext::PastaField for Fq {
-    const MODULUS_LIMBS: [u64; 4] = MODULUS.0;
-    const SQRT_CHAIN: crate::ext::chain::Chain = crate::ext::chain::FQ;
-
-    fn limbs(&self) -> [u64; 4] {
-        self.0
-    }
-
-    fn from_limbs_lazy(limbs: [u64; 4]) -> Self {
-        // The extensions' output is below 2p, so one eager subtraction normalizes it.
-        // Use the portable operation: assembly requires canonical inputs.
-        Fq(limbs).sub_portable(&MODULUS)
-    }
-}
-
-#[cfg(all(
-    feature = "asm",
-    feature = "sqrt-table",
-    target_arch = "x86_64",
-    target_feature = "avx2",
-    not(pasta_curves_noasm)
-))]
-impl Fq {
-    /// `sqrt_alt` of `N = 4 * G` values, exponentiating in four-way AVX2 lanes.
-    pub(crate) fn sqrt_alt_avx2<const G: usize, const N: usize>(
-        u: &[Self; N],
-    ) -> [(Choice, Self); N] {
-        FQ_TABLES.sqrt_alt_avx2::<G, N>(u)
     }
 }
