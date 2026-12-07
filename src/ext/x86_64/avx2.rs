@@ -61,6 +61,7 @@ impl Vectors for Avx2 {
     type Vector = lanes::V;
 
     fn pack(x: &[Limbs]) -> lanes::V {
+        debug_assert_eq!(x.len(), Self::LANES, "one vector's worth of elements");
         lanes::pack(&core::array::from_fn(|k| x[k]))
     }
 
@@ -69,6 +70,7 @@ impl Vectors for Avx2 {
     }
 
     fn unpack(v: &lanes::V, out: &mut [Limbs]) {
+        debug_assert_eq!(out.len(), Self::LANES, "one vector's worth of elements");
         out.copy_from_slice(&lanes::unpack(v));
     }
 

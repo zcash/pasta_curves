@@ -162,11 +162,12 @@ if_ext! {
         const RADIX_BITS: u32;
         /// One vector of [`Self::LANES`] field elements.
         type Vector: Copy;
-        /// Loads [`Self::LANES`] little-endian integers below `2p`.
+        /// Loads `x`, exactly [`Self::LANES`] little-endian integers below `2p`.
         fn pack(x: &[Limbs]) -> Self::Vector;
         /// Loads the same integer below `2p` into every lane.
         fn splat(x: &Limbs) -> Self::Vector;
-        /// Stores the lanes as little-endian integers, each below `2p`.
+        /// Stores the lanes in `out`, exactly [`Self::LANES`] of them, as
+        /// little-endian integers, each below `2p`.
         fn unpack(v: &Self::Vector, out: &mut [Limbs]);
         /// Lane-wise Montgomery product modulo `F`'s modulus, below `2p` for
         /// inputs below `2p`.

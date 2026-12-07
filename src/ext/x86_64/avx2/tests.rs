@@ -261,3 +261,13 @@ fn montgomery_results_stay_below_1_04_p() {
         assert!(to29(&p)[L - 1] < 1 << 23);
     }
 }
+
+/// `pack` takes exactly one vector's worth of elements: a longer slice would
+/// otherwise lose its extra elements without a trace.
+#[cfg(debug_assertions)]
+#[test]
+#[should_panic(expected = "one vector's worth of elements")]
+fn pack_rejects_more_than_a_vector() {
+    use crate::ext::Vectors;
+    super::Avx2::pack(&[[0; 4]; 5]);
+}
