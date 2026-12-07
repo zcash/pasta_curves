@@ -40,7 +40,8 @@ pub(super) const fn pasta_limbs29(p: &Limbs) -> [u64; L] {
     l
 }
 
-/// Packs four little-endian 256-bit integers (each below 2^261).
+/// Packs one vector of little-endian 256-bit integers, each below `2p` (the
+/// inputs that `mul` and `sqr` accept).
 #[inline]
 pub(super) fn pack(x: &[Limbs; LANES]) -> V {
     // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane

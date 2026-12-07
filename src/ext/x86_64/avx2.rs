@@ -37,7 +37,8 @@
 //!
 //! The module has one submodule per operation: [`lanes`] holds the
 //! representation, [`mul`] and [`square`] the Montgomery arithmetic, and
-//! [`sqrt`] the square-root exponentiation built on them.
+//! [`sqrt`] runs the square-root chain shared by every extension
+//! ([`crate::ext::Sqrt`]) over them.
 
 // The crate denies unsafe code by default. The intrinsics are `unsafe fn`, and
 // every use of them here is justified by the gate of this module: AVX2 is
