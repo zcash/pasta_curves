@@ -41,6 +41,20 @@ jobs:
       - name: Run tests (release, as shipped)
         if: matrix.features == '--all-features'
         run: cargo test --verbose --release --all-features
+      # The AVX2 square-root path is compiled only when the build enables AVX2, which the runs
+      # above do not. The x86-64 Linux runners have it; the run must also include the path's
+      # own tests, which a build without AVX2 compiles out.
+      - name: Run tests with AVX2 enabled (release, with the debug assertions)
+        if: matrix.os == 'ubuntu-latest' && matrix.features == '--all-features'
+        env:
+          RUSTFLAGS: -C target-feature=+avx2
+          CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: true
+          CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: true
+        run: |
+          grep -qw avx2 /proc/cpuinfo
+          cargo test --verbose --release --all-features
+          cargo test --release --all-features --lib arithmetic::avx2_sqrt:: \
+            | grep -E 'test result: ok\. [1-9][0-9]* passed'
       - name: Verify working directory is clean
         run: git diff --exit-code
 
