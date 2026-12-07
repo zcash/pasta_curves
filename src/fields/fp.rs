@@ -444,7 +444,7 @@ impl Fp {
     }
 
     #[cfg_attr(not(feature = "uninline-portable"), inline(always))]
-    const fn sub_portable(&self, rhs: &Self) -> Self {
+    pub(crate) const fn sub_portable(&self, rhs: &Self) -> Self {
         let (d0, borrow) = sbb(self.0[0], rhs.0[0], 0);
         let (d1, borrow) = sbb(self.0[1], rhs.0[1], borrow);
         let (d2, borrow) = sbb(self.0[2], rhs.0[2], borrow);

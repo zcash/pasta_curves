@@ -7,6 +7,12 @@ and this project adheres to Rust's notion of
 
 ## [Unreleased]
 
+### Changed
+- Public point batch decoding uses four-lane AVX2 square-root arithmetic on
+  x86-64 with `sqrt-table` when the build enables AVX2
+  (`-C target-feature=+avx2`, or a `-C target-cpu` that implies it). Other
+  builds, and `--cfg pasta_curves_noasm`, retain the scalar backend.
+
 ## [0.6.4] - 2026-11-25
 ### Added
 - `multicore` feature flag, which enables `rayon`-based parallelism inside

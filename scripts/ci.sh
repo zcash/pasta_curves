@@ -45,6 +45,20 @@ done
 step "cargo test --release --all-features, as shipped"
 cargo test --release --all-features
 
+# The AVX2 square-root path is compiled only when the build enables AVX2, which the runs above
+# do not. The run must also include the path's own tests, which a build without AVX2 compiles
+# out.
+if [ "$(uname -m)" = x86_64 ] && { grep -qsw avx2 /proc/cpuinfo ||
+  grep -qw AVX2 <<<"$(sysctl -n machdep.cpu.leaf7_features 2>/dev/null)"; }; then
+  step "cargo test --release --all-features with AVX2 enabled, with the debug assertions"
+  RUSTFLAGS="-C target-feature=+avx2" with_assertions cargo test --release --all-features
+  RUSTFLAGS="-C target-feature=+avx2" with_assertions \
+    cargo test --release --all-features --lib ext::x86_64::avx2:: |
+    grep -E 'test result: ok\. [1-9][0-9]* passed'
+else
+  skip "the tests with AVX2 enabled" "  run on an x86-64 host with AVX2"
+fi
+
 step "with the assembly disabled, the tests pass and the backend has none to run"
 for profile in "" --release; do
   out=$(RUSTFLAGS="--cfg pasta_curves_noasm" with_assertions \

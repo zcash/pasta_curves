@@ -66,6 +66,11 @@ harness = false
 required-features = ["alloc"]
 
 [[bench]]
+name = "decode"
+harness = false
+required-features = ["alloc", "sqrt-table"]
+
+[[bench]]
 name = "glv"
 harness = false
 required-features = ["glv"]

@@ -33,6 +33,11 @@ mod inversion;
 #[cfg(test)]
 mod test_fields;
 
+// The vector extensions, and the `if_ext!` and `if_not_ext!` macros that gate code on them;
+// declared before their users so that the macros are in scope.
+#[macro_use]
+mod ext;
+
 #[macro_use]
 mod macros;
 mod curves;

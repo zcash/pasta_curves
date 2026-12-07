@@ -96,7 +96,8 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 
 The `asm` module provides architecture-specific backends for the Pasta fields. Their operations
 and availability are summarized in `src/asm/README.md`; `src/inversion.rs` drives the selected
-inversion blocks. The module is the one part of the crate that allows unsafe code. Its priorities
+inversion blocks. With the vector extensions (`src/ext`, below), it is one of the two parts of the
+crate that allow unsafe code. Its priorities
 are those of the crate: **correctness, constant-time behaviour, and performance**, in that order.
 
 The AArch64 and x86-64 Montgomery routines are transcriptions of Supranational's Semolina v0.1.4;
@@ -151,6 +152,36 @@ backend, update these conditions and keep doc-only fallback bodies non-executabl
   masks on ARMv7E-M.
 - **Operand contracts are stated on the entry points and checked by `debug_assert!`.** A
   change to a contract needs a change to the proofs that establish it.
+
+## The vector extensions (`src/ext`)
+
+`src/ext` computes several field elements per instruction on instruction-set extensions, today
+the square-root exponentiation of batch point decoding on AVX2. Each extension has one directory,
+under its architecture's and named after its target feature (`src/ext/x86_64/avx2`), with one
+module per operation (`lanes` for the representation, `mul`, `square`, `sqrt`), each with its
+tests beside it.
+
+- **One gate, by target feature.** An extension is compiled only when the build enables its
+  target feature for the whole binary (`-C target-feature=+avx2`, or a `-C target-cpu` that
+  implies it), with `sqrt-table`, which it serves, and unless `--cfg pasta_curves_noasm`. It does
+  not depend on the `asm` Cargo feature, and nothing checks for it at run time. The condition is
+  written only in `src/ext.rs`: in `ext_gate!`, and on the extensions' module declarations, which
+  stay plain `#[cfg]` attributes so that rustfmt (and so `cargo fmt --check`) and cargo-mutants
+  can find their files. Other code uses `if_ext!` and `if_not_ext!` and never names an
+  extension. `src/ext.rs` also selects the extension in use and exposes its lane count, `LANES`.
+- **No per-function `#[target_feature]`.** The module's gate already guarantees the feature, so
+  the functions are ordinary. `unsafe` appears only around the intrinsic calls, each justified
+  by the gate.
+- **Shared code is written once.** An extension implements `Vectors` (its lanes, Montgomery
+  radix, loads and stores, and lane-wise `mul` and `square`) and `Sqrt`, whose provided method
+  runs the chain shared by every extension (`src/ext/sqrt.rs`). The fields' addition chains
+  (`src/ext/chain.rs`, tested against the modulus) and the fields' side (`PastaField`, in
+  `src/ext/fields.rs`) are shared too, and the conversion constants into and out of an
+  extension's Montgomery domain follow from its radix.
+- **Testing an extension.** Its tests are compiled out without its target feature, and a
+  compiled-out test still reports success, so CI runs the crate's tests with the feature enabled
+  and requires that the extension's own tests ran. Do the same locally, for example
+  `RUSTFLAGS="-C target-feature=+avx2" cargo test --release --all-features`.
 
 ## The Lean formalization (`lean`)
 
@@ -422,7 +453,8 @@ specifics:
   `alloc` feature; `std` appears only in tests.
 - **Feature-gated modules.** `arithmetic`, `pallas`, `vesta` are always available;
   `deferred`, `glv`, hash-to-curve (`hashtocurve`), and `serde_impl` are compiled only
-  when their features are enabled.
+  when their features are enabled. The vector extensions in `ext` are compiled only when
+  their target feature is enabled (see their section).
 - **Macro-generated field/curve code.** `src/macros.rs` and the `fields/` and
   `arithmetic/` submodules generate the repetitive per-field and per-curve
   implementations; changes to arithmetic usually belong in the macro/shared code so both
@@ -462,7 +494,9 @@ and `sage`. The individual jobs are:
 
 - **`test`** — `cargo test --release` with `--all-features` and `--no-default-features`,
   on Ubuntu, Windows, and macOS, with the debug assertions and overflow checks, and with
-  `--all-features` also as shipped; verifies the working directory is clean afterward.
+  `--all-features` also as shipped, and on Ubuntu with `--all-features` and
+  `-C target-feature=+avx2`, requiring that the AVX2 tests ran; verifies the working
+  directory is clean afterward.
 - **`test-32-bit`** — the same feature matrix on `i686-unknown-linux-gnu`.
 - **`no-std`** — builds `--no-default-features` for `thumbv6m-none-eabi`,
   `wasm32-unknown-unknown`, and `wasm32-wasi`.

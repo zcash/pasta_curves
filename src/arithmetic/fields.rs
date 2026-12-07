@@ -79,8 +79,11 @@ where
     }
 }
 
+/// Bits per digit of the discrete logarithm that the table-driven square-root
+/// finish reads by table lookup; the inputs of the finish are spaced by this
+/// many squarings.
 #[cfg(feature = "sqrt-table")]
-const SQRT_TABLE_DIGIT_BITS: u32 = 8;
+pub(crate) const SQRT_TABLE_DIGIT_BITS: u32 = 8;
 #[cfg(feature = "sqrt-table")]
 const SQRT_TABLE_RADIX: usize = 1 << SQRT_TABLE_DIGIT_BITS;
 #[cfg(feature = "sqrt-table")]
@@ -350,16 +353,26 @@ impl<F: SqrtTableHelpers> SqrtTables<F> {
     }
 
     /// Computes independent square roots with interleaved dependency chains.
-    pub(crate) fn sqrt_alt_lanes<const K: usize>(&self, u: &[F; K]) -> [(Choice, F); K] {
-        let v = F::pow_by_t_minus1_over2_lanes(u);
-        let uv = mul_lanes(u, &v);
-        let x3 = mul_lanes(&uv, &v);
-        let mut x2 = x3;
-        F::sqr_n_lanes(&mut x2, 8);
-        let mut x1 = x2;
-        F::sqr_n_lanes(&mut x1, 8);
-        let mut x0 = x1;
-        F::sqr_n_lanes(&mut x0, 8);
+    ///
+    /// The exponentiation runs on the vector extension in use when it takes
+    /// `K` elements (see [`crate::ext::sqrt_chain`]); the table-driven finish
+    /// stays scalar.
+    pub(crate) fn sqrt_alt_lanes<const K: usize>(&self, u: &[F; K]) -> [(Choice, F); K]
+    where
+        F: crate::ext::PastaField,
+    {
+        let [uv, x0, x1, x2, x3] = crate::ext::sqrt_chain(u).unwrap_or_else(|| {
+            let v = F::pow_by_t_minus1_over2_lanes(u);
+            let uv = mul_lanes(u, &v);
+            let x3 = mul_lanes(&uv, &v);
+            let mut x2 = x3;
+            F::sqr_n_lanes(&mut x2, SQRT_TABLE_DIGIT_BITS);
+            let mut x1 = x2;
+            F::sqr_n_lanes(&mut x1, SQRT_TABLE_DIGIT_BITS);
+            let mut x0 = x1;
+            F::sqr_n_lanes(&mut x0, SQRT_TABLE_DIGIT_BITS);
+            [uv, x0, x1, x2, x3]
+        });
         core::array::from_fn(|k| {
             let res = self.sqrt_finish(&uv[k], &x0[k], &x1[k], &x2[k], &x3[k]);
             let square = res.square();
@@ -374,9 +387,9 @@ impl<F: SqrtTableHelpers> SqrtTables<F> {
     fn sqrt_common(&self, uv: &F, v: &F) -> F {
         let sqr = |x: F, i: u32| (0..i).fold(x, |x, _| x.square());
         let x3 = *uv * v;
-        let x2 = sqr(x3, 8);
-        let x1 = sqr(x2, 8);
-        let x0 = sqr(x1, 8);
+        let x2 = sqr(x3, SQRT_TABLE_DIGIT_BITS);
+        let x1 = sqr(x2, SQRT_TABLE_DIGIT_BITS);
+        let x0 = sqr(x1, SQRT_TABLE_DIGIT_BITS);
         self.sqrt_finish(uv, &x0, &x1, &x2, &x3)
     }
 
