@@ -56,7 +56,7 @@ use crate::limbs::Limbs;
 pub(crate) struct Avx2;
 
 impl Vectors for Avx2 {
-    const LANES: usize = 4;
+    const LANES: usize = lanes::LANES;
     const RADIX_BITS: u32 = lanes::BITS as u32 * lanes::L as u32;
     type Vector = lanes::V;
 
@@ -66,7 +66,7 @@ impl Vectors for Avx2 {
     }
 
     fn splat(x: &Limbs) -> lanes::V {
-        lanes::pack(&[*x; 4])
+        lanes::pack(&[*x; lanes::LANES])
     }
 
     fn unpack(v: &lanes::V, out: &mut [Limbs]) {

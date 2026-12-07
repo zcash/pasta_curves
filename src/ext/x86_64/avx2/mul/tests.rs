@@ -1,7 +1,7 @@
 use ff::Field;
 use subtle::ConstantTimeEq;
 
-use super::super::lanes::pack;
+use super::super::lanes::{LANES, pack};
 use super::super::tests::{
     P_PALLAS, P_VESTA, check, edge_vectors, lane_permutation, permute, raw_limbs, vector_below_2p,
 };
@@ -37,7 +37,7 @@ mul_tests!(vesta_base_edges, crate::Fq, P_VESTA);
 
 /// `mul` on one pair of vectors: each lane is the Montgomery product modulo `p`,
 /// with every limb in its bound and the value below `2p`.
-fn mul_law<F>(p: &Limbs, int: fn(Limbs) -> F, a: [Limbs; 4], b: [Limbs; 4])
+fn mul_law<F>(p: &Limbs, int: fn(Limbs) -> F, a: [Limbs; LANES], b: [Limbs; LANES])
 where
     F: PastaField + ConstantTimeEq,
 {
@@ -61,7 +61,7 @@ proptest::proptest! {
 
 /// The lanes of `mul` are independent: permuting the lanes of both inputs
 /// permutes the lanes of the result, limb for limb.
-fn mul_lanes_independent<F>(a: [Limbs; 4], b: [Limbs; 4], perm: [usize; 4])
+fn mul_lanes_independent<F>(a: [Limbs; LANES], b: [Limbs; LANES], perm: [usize; LANES])
 where
     F: PastaField,
 {

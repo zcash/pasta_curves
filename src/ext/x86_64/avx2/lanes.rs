@@ -4,6 +4,9 @@ use core::arch::x86_64::*;
 
 use crate::limbs::Limbs;
 
+/// Field elements per vector: AVX2's 256-bit registers hold four 64-bit
+/// lanes.
+pub(super) const LANES: usize = 4;
 pub(super) const L: usize = 9;
 pub(super) const BITS: i32 = 29;
 pub(super) const MASK: u64 = (1 << BITS) - 1;
@@ -39,7 +42,7 @@ pub(super) const fn pasta_limbs29(p: &Limbs) -> [u64; L] {
 
 /// Packs four little-endian 256-bit integers (each below 2^261).
 #[inline]
-pub(super) fn pack(x: &[Limbs; 4]) -> V {
+pub(super) fn pack(x: &[Limbs; LANES]) -> V {
     // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
     // bounds are documented above.
     unsafe {
@@ -60,14 +63,14 @@ pub(super) fn pack(x: &[Limbs; 4]) -> V {
 /// Unpacks four integers; limbs 0 to 7 must be below 2^29 (as `mul` and `sqr`
 /// leave them).
 #[inline]
-pub(super) fn unpack(v: &V) -> [Limbs; 4] {
-    let mut limbs = [[0u64; 4]; L];
+pub(super) fn unpack(v: &V) -> [Limbs; LANES] {
+    let mut limbs = [[0u64; LANES]; L];
     for (dst, src) in limbs.iter_mut().zip(&v.0) {
         // SAFETY: AVX2 is enabled for the whole build, as this module requires; this
-        // stores exactly the 32 bytes of the `[u64; 4]` behind `dst`.
+        // stores exactly the 32 bytes of the `[u64; LANES]` behind `dst`.
         unsafe { _mm256_storeu_si256(dst.as_mut_ptr() as *mut __m256i, *src) };
     }
-    let mut out: [Limbs; 4] = [[0; 4]; 4];
+    let mut out: [Limbs; LANES] = [[0; 4]; LANES];
     for (lane, out) in out.iter_mut().enumerate() {
         for (i, limb) in limbs.iter().enumerate() {
             let bit = i * BITS as usize;

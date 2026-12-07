@@ -1,6 +1,6 @@
 use ff::Field;
 
-use super::super::lanes::pack;
+use super::super::lanes::{LANES, pack};
 use super::super::mul::mul;
 use super::super::tests::{
     P_PALLAS, P_VESTA, check, edge_vectors, lane_permutation, permute, raw_limbs, vector_below_2p,
@@ -34,7 +34,7 @@ square_tests!(vesta_base_edges, crate::Fq, P_VESTA);
 /// `sqr` reduces the same product as `mul` of a vector by itself, with the
 /// same digits, so the two agree limb for limb, before any normalization: a
 /// difference is a mistake in the doubled cross products that only `sqr` has.
-fn square_is_mul<F>(a: [Limbs; 4])
+fn square_is_mul<F>(a: [Limbs; LANES])
 where
     F: PastaField,
 {
@@ -56,7 +56,7 @@ proptest::proptest! {
 
 /// The lanes of `sqr` are independent: permuting the lanes of the input
 /// permutes the lanes of the result, limb for limb.
-fn square_lanes_independent<F>(a: [Limbs; 4], perm: [usize; 4])
+fn square_lanes_independent<F>(a: [Limbs; LANES], perm: [usize; LANES])
 where
     F: PastaField,
 {

@@ -4,6 +4,7 @@ use subtle::ConstantTimeEq;
 
 use proptest::prelude::*;
 
+use super::super::lanes::LANES;
 use super::super::tests::{P_PALLAS, P_VESTA, below_2p, edge_values, lt};
 use crate::arithmetic::SqrtTableHelpers;
 use crate::ext::PastaField;
@@ -26,21 +27,21 @@ macro_rules! sqrt_tests {
             }
 
             // The chain runs on AVX2 for one and two vectors, and not otherwise.
-            let u = [F::ONE; 8];
-            assert!(crate::ext::sqrt_chain(&u).is_some());
-            assert!(crate::ext::sqrt_chain::<F, 4>(&[F::ONE; 4]).is_some());
-            assert!(crate::ext::sqrt_chain::<F, 3>(&[F::ONE; 3]).is_none());
+            assert!(crate::ext::sqrt_chain(&[F::ONE; 2 * LANES]).is_some());
+            assert!(crate::ext::sqrt_chain(&[F::ONE; LANES]).is_some());
+            assert!(crate::ext::sqrt_chain(&[F::ONE; LANES - 1]).is_none());
 
             // The square roots against the scalar ones, on extreme canonical
             // Montgomery limbs, in two vectors and in one.
             let canonical: Vec<Limbs> = edges.into_iter().filter(|x| lt(x, &P)).collect();
-            for us in canonical.chunks(8) {
-                let u: [F; 8] = core::array::from_fn(|k| F::from_limbs_lazy(us[k % us.len()]));
-                let four: [F; 4] = core::array::from_fn(|k| u[k]);
+            for us in canonical.chunks(2 * LANES) {
+                let u: [F; 2 * LANES] =
+                    core::array::from_fn(|k| F::from_limbs_lazy(us[k % us.len()]));
+                let one_vector: [F; LANES] = core::array::from_fn(|k| u[k]);
                 let got = F::sqrt_alt_lanes(&u)
                     .into_iter()
-                    .chain(F::sqrt_alt_lanes(&four));
-                for (u, (is_square, root)) in u.iter().chain(&four).zip(got) {
+                    .chain(F::sqrt_alt_lanes(&one_vector));
+                for (u, (is_square, root)) in u.iter().chain(&one_vector).zip(got) {
                     let (want_square, want_root) = u.sqrt_alt();
                     assert_eq!(bool::from(is_square), bool::from(want_square));
                     assert!(bool::from(root.ct_eq(&want_root)));
@@ -91,7 +92,7 @@ proptest! {
         u in proptest::array::uniform8(element(P_PALLAS, crate::Fp::from_u512)),
     ) {
         chain_matches_scalar(u);
-        chain_matches_scalar([u[0], u[1], u[2], u[3]]);
+        chain_matches_scalar::<_, LANES>(core::array::from_fn(|k| u[k]));
     }
 
     #[test]
@@ -99,6 +100,6 @@ proptest! {
         u in proptest::array::uniform8(element(P_VESTA, crate::Fq::from_u512)),
     ) {
         chain_matches_scalar(u);
-        chain_matches_scalar([u[0], u[1], u[2], u[3]]);
+        chain_matches_scalar::<_, LANES>(core::array::from_fn(|k| u[k]));
     }
 }

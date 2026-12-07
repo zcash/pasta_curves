@@ -12,7 +12,7 @@ use proptest::prelude::*;
 use std::{vec, vec::Vec};
 use subtle::ConstantTimeEq;
 
-use super::lanes::{BITS, L, MASK, V, pasta_limbs29, to29, unpack};
+use super::lanes::{BITS, L, LANES, MASK, V, pasta_limbs29, to29, unpack};
 use crate::limbs::Limbs;
 
 pub(super) const P_PALLAS: Limbs = [0x992d30ed00000001, 0x224698fc094cf91b, 0, 1 << 62];
@@ -87,8 +87,8 @@ pub(super) fn edge_values(p: &Limbs) -> Vec<Limbs> {
 }
 
 /// The radix-2^29 limbs of `v`, unnormalized as `mul` and `sqr` leave them.
-pub(super) fn raw_limbs(v: &V) -> [[u64; 4]; L] {
-    let mut out = [[0u64; 4]; L];
+pub(super) fn raw_limbs(v: &V) -> [[u64; LANES]; L] {
+    let mut out = [[0u64; LANES]; L];
     for (dst, src) in out.iter_mut().zip(&v.0) {
         // SAFETY: AVX2 is enabled for the whole build; this stores exactly the 32 bytes of
         // `dst`.
@@ -100,28 +100,28 @@ pub(super) fn raw_limbs(v: &V) -> [[u64; 4]; L] {
 /// Checks a `mul` or `sqr` result: every limb within its bound, every lane
 /// below `2p`, and each lane equal to `expected` once read as an `R'`-domain
 /// residue by `int`.
-pub(super) fn check<F, I>(out: &V, expected: &[F; 4], p: &Limbs, int: I)
+pub(super) fn check<F, I>(out: &V, expected: &[F; LANES], p: &Limbs, int: I)
 where
     F: Field + ConstantTimeEq,
     I: Fn(Limbs) -> F,
 {
     let two_p = add(p, p);
     let raw = raw_limbs(out);
-    for lane in 0..4 {
+    for lane in 0..LANES {
         for (i, limb) in raw.iter().enumerate() {
             let bound = if i + 1 < L { 1 << BITS } else { 1 << 23 };
             assert!(limb[lane] < bound, "limb {i} out of range");
         }
     }
     let ints = unpack(out);
-    for lane in 0..4 {
+    for lane in 0..LANES {
         assert!(lt(&ints[lane], &two_p), "result not below 2p");
         assert!(bool::from(int(ints[lane]).ct_eq(&expected[lane])));
     }
 }
 
 /// The edge values of `p` in vectors of four, the last one padded by repetition.
-pub(super) fn edge_vectors(p: &Limbs) -> Vec<[Limbs; 4]> {
+pub(super) fn edge_vectors(p: &Limbs) -> Vec<[Limbs; LANES]> {
     edge_values(p)
         .chunks(4)
         .map(|c| core::array::from_fn(|k| c[k % c.len()]))
@@ -167,20 +167,20 @@ pub(super) fn below_2p(p: Limbs) -> BoxedStrategy<Limbs> {
 }
 
 /// Vectors of four integers below `2p`.
-pub(super) fn vector_below_2p(p: Limbs) -> impl Strategy<Value = [Limbs; 4]> {
+pub(super) fn vector_below_2p(p: Limbs) -> impl Strategy<Value = [Limbs; LANES]> {
     proptest::array::uniform4(below_2p(p))
 }
 
-/// Permutations of the four lanes.
-pub(super) fn lane_permutation() -> impl Strategy<Value = [usize; 4]> {
-    Just(vec![0, 1, 2, 3])
+/// Permutations of the lanes.
+pub(super) fn lane_permutation() -> impl Strategy<Value = [usize; LANES]> {
+    Just((0..LANES).collect::<Vec<_>>())
         .prop_shuffle()
-        .prop_map(|p| [p[0], p[1], p[2], p[3]])
+        .prop_map(|p| core::array::from_fn(|k| p[k]))
 }
 
 /// The lanes of `x` reordered by `perm`: lane `k` of the result is lane
 /// `perm[k]` of `x`.
-pub(super) fn permute<T>(x: &[T; 4], perm: &[usize; 4]) -> [T; 4]
+pub(super) fn permute<T>(x: &[T; LANES], perm: &[usize; LANES]) -> [T; LANES]
 where
     T: Copy,
 {
@@ -281,5 +281,5 @@ fn montgomery_results_stay_below_1_04_p() {
 #[should_panic(expected = "one vector's worth of elements")]
 fn pack_rejects_more_than_a_vector() {
     use crate::ext::Vectors;
-    super::Avx2::pack(&[[0; 4]; 5]);
+    super::Avx2::pack(&[[0; 4]; LANES + 1]);
 }
