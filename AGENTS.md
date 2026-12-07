@@ -165,9 +165,10 @@ tests beside it.
   target feature for the whole binary (`-C target-feature=+avx2`, or a `-C target-cpu` that
   implies it), with `sqrt-table`, which it serves, and unless `--cfg pasta_curves_noasm`. It does
   not depend on the `asm` Cargo feature, and nothing checks for it at run time. The condition is
-  written once, in `ext_gate!` in `src/ext.rs`; other code uses `if_ext!` and `if_not_ext!`
-  and never names an extension. `src/ext.rs` also selects the extension in use and exposes its
-  lane count, `LANES`.
+  written only in `src/ext.rs`: in `ext_gate!`, and on the extensions' module declarations, which
+  stay plain `#[cfg]` attributes so that rustfmt (and so `cargo fmt --check`) and cargo-mutants
+  can find their files. Other code uses `if_ext!` and `if_not_ext!` and never names an
+  extension. `src/ext.rs` also selects the extension in use and exposes its lane count, `LANES`.
 - **No per-function `#[target_feature]`.** The module's gate already guarantees the feature, so
   the functions are ordinary. `unsafe` appears only around the intrinsic calls, each justified
   by the gate.

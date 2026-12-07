@@ -24,7 +24,8 @@
 /// The condition is the extensions' gates, each a `target_arch` and a
 /// `target_feature`; with a second extension it becomes an `any(...)` of them.
 /// Every extension also needs `sqrt-table`, and `--cfg pasta_curves_noasm`
-/// turns them all off.
+/// turns them all off. The extensions' module declarations below repeat the
+/// condition as plain attributes; keep the three in step.
 macro_rules! ext_gate {
     (@with ($($gate:tt)*) yes $($tokens:tt)*) => {
         #[cfg($($gate)*)]
@@ -73,11 +74,26 @@ macro_rules! if_not_ext {
     };
 }
 
-// The extensions, one module per architecture. With a second extension, each
-// module gets its own gate.
-if_ext! {
-    mod x86_64;
-}
+// The extensions, one module per architecture, and the shared square-root
+// chain. They are declared with plain `#[cfg]` attributes rather than inside
+// `if_ext!`, because rustfmt and cargo-mutants find a module's file only
+// through a declaration they can see: inside a macro, `cargo fmt` would never
+// format them. The condition is `ext_gate!`'s; with a second extension, each
+// architecture module gets that extension's gate.
+#[cfg(all(
+    feature = "sqrt-table",
+    not(pasta_curves_noasm),
+    target_arch = "x86_64",
+    target_feature = "avx2"
+))]
+mod sqrt;
+#[cfg(all(
+    feature = "sqrt-table",
+    not(pasta_curves_noasm),
+    target_arch = "x86_64",
+    target_feature = "avx2"
+))]
+mod x86_64;
 
 #[cfg(feature = "sqrt-table")]
 pub(crate) mod chain;
@@ -89,8 +105,6 @@ mod fields;
 mod tests;
 
 if_ext! {
-    mod sqrt;
-
     // The extension in use. When several are enabled, the widest comes first.
     use x86_64::avx2::Avx2 as Selected;
 
