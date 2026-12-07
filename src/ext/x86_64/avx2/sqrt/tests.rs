@@ -2,7 +2,10 @@ use ff::Field;
 use std::vec::Vec;
 use subtle::ConstantTimeEq;
 
-use super::super::tests::{P_PALLAS, P_VESTA, edge_values, lt};
+use proptest::prelude::*;
+
+use super::super::tests::{P_PALLAS, P_VESTA, below_2p, edge_values, lt};
+use crate::arithmetic::SqrtTableHelpers;
 use crate::ext::PastaField;
 
 macro_rules! sqrt_tests {
@@ -48,3 +51,47 @@ macro_rules! sqrt_tests {
 
 sqrt_tests!(pallas_base_edges, crate::Fp, P_PALLAS);
 sqrt_tests!(vesta_base_edges, crate::Fq, P_VESTA);
+
+/// Field elements: uniform ones, and ones whose Montgomery limbs are any
+/// value below `2p` once normalized, which reaches the limbs near `p`.
+fn element<F: PastaField>(p: [u64; 4], from_u512: fn([u64; 8]) -> F) -> BoxedStrategy<F> {
+    prop_oneof![
+        any::<[u64; 8]>().prop_map(from_u512),
+        below_2p(p).prop_map(F::from_limbs_lazy),
+    ]
+    .boxed()
+}
+
+/// The square-root exponentiation of `K` elements on AVX2 gives exactly the
+/// scalar chain's `[uv, x0, x1, x2, x3]`.
+fn chain_matches_scalar<F: PastaField + SqrtTableHelpers, const K: usize>(u: [F; K]) {
+    let sqr_n = |x: F, n: u32| (0..n).fold(x, |x, _| x.square());
+    let expected: [[F; K]; 5] = {
+        let v = u.map(|u| u.pow_by_t_minus1_over2());
+        let uv: [F; K] = core::array::from_fn(|k| u[k] * v[k]);
+        let x3: [F; K] = core::array::from_fn(|k| uv[k] * v[k]);
+        let x2 = x3.map(|x| sqr_n(x, 8));
+        let x1 = x2.map(|x| sqr_n(x, 8));
+        let x0 = x1.map(|x| sqr_n(x, 8));
+        [uv, x0, x1, x2, x3]
+    };
+    assert_eq!(crate::ext::sqrt_chain(&u), Some(expected));
+}
+
+proptest! {
+    #[test]
+    fn pallas_base_chain_random(
+        u in proptest::array::uniform8(element(P_PALLAS, crate::Fp::from_u512)),
+    ) {
+        chain_matches_scalar(u);
+        chain_matches_scalar([u[0], u[1], u[2], u[3]]);
+    }
+
+    #[test]
+    fn vesta_base_chain_random(
+        u in proptest::array::uniform8(element(P_VESTA, crate::Fq::from_u512)),
+    ) {
+        chain_matches_scalar(u);
+        chain_matches_scalar([u[0], u[1], u[2], u[3]]);
+    }
+}
