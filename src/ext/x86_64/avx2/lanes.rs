@@ -61,8 +61,8 @@ pub(super) fn pack(x: &[Limbs; LANES]) -> V {
     }
 }
 
-/// Unpacks four integers; limbs 0 to 7 must be below 2^29 (as `mul` and `sqr`
-/// leave them).
+/// Unpacks four integers; limbs 0 to 7 must be below 2^29 (as `pack`, `mul`
+/// and `sqr` leave them).
 #[inline]
 pub(super) fn unpack(v: &V) -> [Limbs; LANES] {
     let mut limbs = [[0u64; LANES]; L];
@@ -85,3 +85,6 @@ pub(super) fn unpack(v: &V) -> [Limbs; LANES] {
     }
     out
 }
+
+#[cfg(test)]
+mod tests;
