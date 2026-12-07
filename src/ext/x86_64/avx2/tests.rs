@@ -206,8 +206,14 @@ fn max_column_sum(p: &Limbs) -> u128 {
     for c in 0..2 * L - 1 {
         let pairs = |i: usize| c.checked_sub(i).filter(|&j| j < L).map(|j| (i, j));
         let mut col = carry;
-        col += (0..L).filter_map(pairs).map(|(i, j)| a[i] * a[j]).sum::<u128>();
-        col += (1..L).filter_map(pairs).map(|(j, _)| digit * p29[j]).sum::<u128>();
+        col += (0..L)
+            .filter_map(pairs)
+            .map(|(i, j)| a[i] * a[j])
+            .sum::<u128>();
+        col += (1..L)
+            .filter_map(pairs)
+            .map(|(j, _)| digit * p29[j])
+            .sum::<u128>();
         if c < L {
             col += digit;
         }
@@ -232,7 +238,10 @@ fn mul_small(x: &Limbs, k: u64) -> [u64; 5] {
 
 /// `a <= b` for 320-bit little-endian integers.
 fn le(a: &[u64; 5], b: &[u64; 5]) -> bool {
-    (0..5).rev().find(|&i| a[i] != b[i]).is_none_or(|i| a[i] < b[i])
+    (0..5)
+        .rev()
+        .find(|&i| a[i] != b[i])
+        .is_none_or(|i| a[i] < b[i])
 }
 
 #[test]
