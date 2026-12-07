@@ -1,8 +1,8 @@
 //! Helpers shared by the tests of the operations: the inputs that stress the
 //! arithmetic at the limits of its documented bounds (anywhere below `2p`,
 //! including the limb pattern that maximizes every column sum, which random
-//! inputs essentially never produce), a strategy that draws such inputs for
-//! the property tests, and the check of a vector result.
+//! inputs essentially never produce), the strategies that draw such inputs and
+//! lane permutations for the property tests, and the check of a vector result.
 
 use core::arch::x86_64::*;
 use ff::Field;
@@ -167,4 +167,17 @@ pub(super) fn below_2p(p: [u64; 4]) -> BoxedStrategy<[u64; 4]> {
 /// Vectors of four integers below `2p`.
 pub(super) fn vector_below_2p(p: [u64; 4]) -> impl Strategy<Value = [[u64; 4]; 4]> {
     proptest::array::uniform4(below_2p(p))
+}
+
+/// Permutations of the four lanes.
+pub(super) fn lane_permutation() -> impl Strategy<Value = [usize; 4]> {
+    Just(vec![0, 1, 2, 3])
+        .prop_shuffle()
+        .prop_map(|p| [p[0], p[1], p[2], p[3]])
+}
+
+/// The lanes of `x` reordered by `perm`: lane `k` of the result is lane
+/// `perm[k]` of `x`.
+pub(super) fn permute<T: Copy>(x: &[T; 4], perm: &[usize; 4]) -> [T; 4] {
+    core::array::from_fn(|k| x[perm[k]])
 }

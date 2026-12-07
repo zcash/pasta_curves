@@ -2,7 +2,9 @@ use ff::Field;
 
 use super::super::lanes::pack;
 use super::super::mul::mul;
-use super::super::tests::{P_PALLAS, P_VESTA, check, edge_vectors, raw_limbs, vector_below_2p};
+use super::super::tests::{
+    P_PALLAS, P_VESTA, check, edge_vectors, lane_permutation, permute, raw_limbs, vector_below_2p,
+};
 use super::sqr;
 use crate::ext::PastaField;
 
@@ -45,5 +47,25 @@ proptest::proptest! {
     #[test]
     fn vesta_base_square_is_mul(a in vector_below_2p(P_VESTA)) {
         square_is_mul::<crate::Fq>(a);
+    }
+}
+
+/// The lanes of `sqr` are independent: permuting the lanes of the input
+/// permutes the lanes of the result, limb for limb.
+fn square_lanes_independent<F: PastaField>(a: [[u64; 4]; 4], perm: [usize; 4]) {
+    let sq = raw_limbs(&sqr::<F>(&pack(&a)));
+    let permuted = raw_limbs(&sqr::<F>(&pack(&permute(&a, &perm))));
+    assert_eq!(permuted, sq.map(|limb| permute(&limb, &perm)));
+}
+
+proptest::proptest! {
+    #[test]
+    fn pallas_base_lanes_independent(a in vector_below_2p(P_PALLAS), perm in lane_permutation()) {
+        square_lanes_independent::<crate::Fp>(a, perm);
+    }
+
+    #[test]
+    fn vesta_base_lanes_independent(a in vector_below_2p(P_VESTA), perm in lane_permutation()) {
+        square_lanes_independent::<crate::Fq>(a, perm);
     }
 }

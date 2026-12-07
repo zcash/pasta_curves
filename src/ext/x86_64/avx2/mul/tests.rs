@@ -2,7 +2,9 @@ use ff::Field;
 use subtle::ConstantTimeEq;
 
 use super::super::lanes::pack;
-use super::super::tests::{P_PALLAS, P_VESTA, check, edge_vectors, vector_below_2p};
+use super::super::tests::{
+    P_PALLAS, P_VESTA, check, edge_vectors, lane_permutation, permute, raw_limbs, vector_below_2p,
+};
 use super::mul;
 use crate::ext::PastaField;
 
@@ -55,5 +57,36 @@ proptest::proptest! {
     #[test]
     fn vesta_base_random(a in vector_below_2p(P_VESTA), b in vector_below_2p(P_VESTA)) {
         mul_law(&P_VESTA, crate::Fq::from_raw, a, b);
+    }
+}
+
+/// The lanes of `mul` are independent: permuting the lanes of both inputs
+/// permutes the lanes of the result, limb for limb.
+fn mul_lanes_independent<F: PastaField>(a: [[u64; 4]; 4], b: [[u64; 4]; 4], perm: [usize; 4]) {
+    let m = raw_limbs(&mul::<F>(&pack(&a), &pack(&b)));
+    let permuted = raw_limbs(&mul::<F>(
+        &pack(&permute(&a, &perm)),
+        &pack(&permute(&b, &perm)),
+    ));
+    assert_eq!(permuted, m.map(|limb| permute(&limb, &perm)));
+}
+
+proptest::proptest! {
+    #[test]
+    fn pallas_base_lanes_independent(
+        a in vector_below_2p(P_PALLAS),
+        b in vector_below_2p(P_PALLAS),
+        perm in lane_permutation(),
+    ) {
+        mul_lanes_independent::<crate::Fp>(a, b, perm);
+    }
+
+    #[test]
+    fn vesta_base_lanes_independent(
+        a in vector_below_2p(P_VESTA),
+        b in vector_below_2p(P_VESTA),
+        perm in lane_permutation(),
+    ) {
+        mul_lanes_independent::<crate::Fq>(a, b, perm);
     }
 }
