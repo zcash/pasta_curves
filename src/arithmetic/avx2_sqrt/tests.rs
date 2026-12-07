@@ -76,11 +76,11 @@ fn edge_values(p: &[u64; 4]) -> Vec<[u64; 4]> {
 }
 
 /// The radix-2^29 limbs of `v`, unnormalized as `mul` and `sqr` leave them.
-#[target_feature(enable = "avx2")]
-unsafe fn raw_limbs(v: &V) -> [[u64; 4]; L] {
+fn raw_limbs(v: &V) -> [[u64; 4]; L] {
     let mut out = [[0u64; 4]; L];
     for (dst, src) in out.iter_mut().zip(&v.0) {
-        // SAFETY: AVX2 is enabled for the build; this stores exactly the 32 bytes of `dst`.
+        // SAFETY: AVX2 is enabled for the whole build; this stores exactly the 32 bytes of
+        // `dst`.
         unsafe { _mm256_storeu_si256(dst.as_mut_ptr() as *mut __m256i, *src) };
     }
     out
@@ -106,16 +106,14 @@ macro_rules! field_tests {
                 assert_eq!(canonical, int(value) * r_inv);
             }
             let check = |out: &V, expected: &[F; 4]| {
-                // SAFETY: AVX2 is enabled for the whole build.
-                let raw = unsafe { raw_limbs(out) };
+                let raw = raw_limbs(out);
                 for lane in 0..4 {
                     for (i, limb) in raw.iter().enumerate() {
                         let bound = if i + 1 < L { 1 << BITS } else { 1 << 23 };
                         assert!(limb[lane] < bound, "limb {i} out of range");
                     }
                 }
-                // SAFETY: AVX2 is enabled for the whole build.
-                let ints = unsafe { unpack(out) };
+                let ints = unpack(out);
                 for lane in 0..4 {
                     assert!(lt(&ints[lane], &two_p), "result not below 2p");
                     assert!(bool::from(int(ints[lane]).ct_eq(&expected[lane])));
@@ -124,17 +122,16 @@ macro_rules! field_tests {
 
             for a in edges.chunks(4) {
                 let a: [[u64; 4]; 4] = core::array::from_fn(|k| a[k % a.len()]);
-                // SAFETY: as above.
-                let va = unsafe { pack(&a) };
-                let sq = unsafe { sqr::<{ P[0] }, { P[1] }, { P[2] }, { P[3] }>(&va) };
+                let va = pack(&a);
+                let sq = sqr::<{ P[0] }, { P[1] }, { P[2] }, { P[3] }>(&va);
                 check(
                     &sq,
                     &core::array::from_fn(|k| int(a[k]).square() * r_prime_inv),
                 );
                 for b in edges.chunks(4) {
                     let b: [[u64; 4]; 4] = core::array::from_fn(|k| b[k % b.len()]);
-                    let vb = unsafe { pack(&b) };
-                    let m = unsafe { mul::<{ P[0] }, { P[1] }, { P[2] }, { P[3] }>(&va, &vb) };
+                    let vb = pack(&b);
+                    let m = mul::<{ P[0] }, { P[1] }, { P[2] }, { P[3] }>(&va, &vb);
                     check(
                         &m,
                         &core::array::from_fn(|k| int(a[k]) * int(b[k]) * r_prime_inv),

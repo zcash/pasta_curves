@@ -37,8 +37,6 @@
 //! The value of each lane is identical to the scalar Montgomery arithmetic's
 //! after conversion; `batch_from_bytes_vartime` is tested against `from_bytes`.
 #![allow(unsafe_code)]
-// Target-feature operations and calls require explicit unsafe blocks on the MSRV.
-#![allow(unused_unsafe)]
 
 use core::arch::x86_64::*;
 
@@ -81,9 +79,8 @@ const fn pasta_limbs29(p: &[u64; 4]) -> [u64; L] {
 }
 
 /// Lane-wise Montgomery product.
-#[target_feature(enable = "avx2")]
 #[inline]
-unsafe fn mul<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V, b: &V) -> V {
+fn mul<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V, b: &V) -> V {
     // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
     // bounds are documented above.
     unsafe {
@@ -413,9 +410,8 @@ unsafe fn mul<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V,
 }
 
 /// Lane-wise Montgomery square.
-#[target_feature(enable = "avx2")]
 #[inline]
-unsafe fn sqr<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V) -> V {
+fn sqr<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V) -> V {
     // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
     // bounds are documented above.
     unsafe {
@@ -646,9 +642,8 @@ unsafe fn sqr<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V)
 }
 
 /// Packs four little-endian 256-bit integers (each below 2^261).
-#[target_feature(enable = "avx2")]
 #[inline]
-unsafe fn pack(x: &[[u64; 4]; 4]) -> V {
+fn pack(x: &[[u64; 4]; 4]) -> V {
     // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
     // bounds are documented above.
     unsafe {
@@ -668,69 +663,55 @@ unsafe fn pack(x: &[[u64; 4]; 4]) -> V {
 
 /// Unpacks four integers; limbs 0 to 7 must be below 2^29 (as `mul` and `sqr`
 /// leave them).
-#[target_feature(enable = "avx2")]
 #[inline]
-unsafe fn unpack(v: &V) -> [[u64; 4]; 4] {
-    // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
-    // bounds are documented above.
-    unsafe {
-        let mut limbs = [[0u64; 4]; L];
-        for (dst, src) in limbs.iter_mut().zip(&v.0) {
-            // SAFETY: stores exactly the 32 bytes of the `[u64; 4]` behind `dst`.
-            unsafe { _mm256_storeu_si256(dst.as_mut_ptr() as *mut __m256i, *src) };
-        }
-        let mut out = [[0u64; 4]; 4];
-        for (lane, out) in out.iter_mut().enumerate() {
-            for (i, limb) in limbs.iter().enumerate() {
-                let bit = i * BITS as usize;
-                let (w, s) = (bit / 64, bit % 64);
-                let x = limb[lane];
-                out[w] |= x << s;
-                if s + BITS as usize > 64 && w + 1 < 4 {
-                    out[w + 1] |= x >> (64 - s);
-                }
+fn unpack(v: &V) -> [[u64; 4]; 4] {
+    let mut limbs = [[0u64; 4]; L];
+    for (dst, src) in limbs.iter_mut().zip(&v.0) {
+        // SAFETY: AVX2 is enabled for the whole build, as this module requires; this
+        // stores exactly the 32 bytes of the `[u64; 4]` behind `dst`.
+        unsafe { _mm256_storeu_si256(dst.as_mut_ptr() as *mut __m256i, *src) };
+    }
+    let mut out = [[0u64; 4]; 4];
+    for (lane, out) in out.iter_mut().enumerate() {
+        for (i, limb) in limbs.iter().enumerate() {
+            let bit = i * BITS as usize;
+            let (w, s) = (bit / 64, bit % 64);
+            let x = limb[lane];
+            out[w] |= x << s;
+            if s + BITS as usize > 64 && w + 1 < 4 {
+                out[w + 1] |= x >> (64 - s);
             }
         }
-        out
     }
+    out
 }
 
 /// Lane-wise `a^(2^n)` over `G` vectors.
-#[target_feature(enable = "avx2")]
 #[inline]
-unsafe fn sqr_n<const P0: u64, const P1: u64, const P2: u64, const P3: u64, const G: usize>(
+fn sqr_n<const P0: u64, const P1: u64, const P2: u64, const P3: u64, const G: usize>(
     a: &[V; G],
     n: u32,
 ) -> [V; G] {
-    // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
-    // bounds are documented above.
-    unsafe {
-        let mut t = *a;
-        for _ in 0..n {
-            for v in t.iter_mut() {
-                *v = sqr::<P0, P1, P2, P3>(v);
-            }
+    let mut t = *a;
+    for _ in 0..n {
+        for v in t.iter_mut() {
+            *v = sqr::<P0, P1, P2, P3>(v);
         }
-        t
     }
+    t
 }
 
 /// Lane-wise products over `G` vectors.
-#[target_feature(enable = "avx2")]
 #[inline]
-unsafe fn mul_g<const P0: u64, const P1: u64, const P2: u64, const P3: u64, const G: usize>(
+fn mul_g<const P0: u64, const P1: u64, const P2: u64, const P3: u64, const G: usize>(
     a: &[V; G],
     b: &[V; G],
 ) -> [V; G] {
-    // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
-    // bounds are documented above.
-    unsafe {
-        let mut t = *a;
-        for (t, b) in t.iter_mut().zip(b) {
-            *t = mul::<P0, P1, P2, P3>(t, b);
-        }
-        t
+    let mut t = *a;
+    for (t, b) in t.iter_mut().zip(b) {
+        *t = mul::<P0, P1, P2, P3>(t, b);
     }
+    t
 }
 
 /// The square-root exponentiation of `4G` field elements.
@@ -759,51 +740,47 @@ pub(crate) fn sqrt_chain<
     steps: &[(u32, u32)],
     final_squarings: u32,
 ) -> [Lanes<G>; 5] {
-    // SAFETY: this module is compiled only with AVX2 enabled for the whole build;
-    // lane bounds are documented above.
-    unsafe {
-        let c_in = pack(&[*c_in; 4]);
-        let c_out = pack(&[*c_out; 4]);
-        let mut x = [c_in; G];
-        for (x, u) in x.iter_mut().zip(u) {
-            *x = mul::<P0, P1, P2, P3>(&pack(u), &c_in);
-        }
-
-        let x2 = sqr_n::<P0, P1, P2, P3, G>(&x, 1);
-        let x3 = mul_g::<P0, P1, P2, P3, G>(&x2, &x);
-        let x7 = mul_g::<P0, P1, P2, P3, G>(&sqr_n::<P0, P1, P2, P3, G>(&x3, 1), &x);
-        let x9 = mul_g::<P0, P1, P2, P3, G>(&x7, &x2);
-        let x11 = mul_g::<P0, P1, P2, P3, G>(&x9, &x2);
-        let x13 = mul_g::<P0, P1, P2, P3, G>(&x11, &x2);
-        let mut acc = x;
-        for &(n, e) in steps {
-            let by = match e {
-                1 => &x,
-                3 => &x3,
-                7 => &x7,
-                9 => &x9,
-                11 => &x11,
-                13 => &x13,
-                _ => unreachable!("addition-chain step multiplies by an unsupported power"),
-            };
-            acc = mul_g::<P0, P1, P2, P3, G>(&sqr_n::<P0, P1, P2, P3, G>(&acc, n), by);
-        }
-        let v = sqr_n::<P0, P1, P2, P3, G>(&acc, final_squarings);
-
-        let uv = mul_g::<P0, P1, P2, P3, G>(&x, &v);
-        let x3 = mul_g::<P0, P1, P2, P3, G>(&uv, &v);
-        let x2 = sqr_n::<P0, P1, P2, P3, G>(&x3, 8);
-        let x1 = sqr_n::<P0, P1, P2, P3, G>(&x2, 8);
-        let x0 = sqr_n::<P0, P1, P2, P3, G>(&x1, 8);
-
-        let mut out = [[[[0u64; 4]; 4]; G]; 5];
-        for (out, values) in out.iter_mut().zip([&uv, &x0, &x1, &x2, &x3]) {
-            for (out, value) in out.iter_mut().zip(values) {
-                *out = unpack(&mul::<P0, P1, P2, P3>(value, &c_out));
-            }
-        }
-        out
+    let c_in = pack(&[*c_in; 4]);
+    let c_out = pack(&[*c_out; 4]);
+    let mut x = [c_in; G];
+    for (x, u) in x.iter_mut().zip(u) {
+        *x = mul::<P0, P1, P2, P3>(&pack(u), &c_in);
     }
+
+    let x2 = sqr_n::<P0, P1, P2, P3, G>(&x, 1);
+    let x3 = mul_g::<P0, P1, P2, P3, G>(&x2, &x);
+    let x7 = mul_g::<P0, P1, P2, P3, G>(&sqr_n::<P0, P1, P2, P3, G>(&x3, 1), &x);
+    let x9 = mul_g::<P0, P1, P2, P3, G>(&x7, &x2);
+    let x11 = mul_g::<P0, P1, P2, P3, G>(&x9, &x2);
+    let x13 = mul_g::<P0, P1, P2, P3, G>(&x11, &x2);
+    let mut acc = x;
+    for &(n, e) in steps {
+        let by = match e {
+            1 => &x,
+            3 => &x3,
+            7 => &x7,
+            9 => &x9,
+            11 => &x11,
+            13 => &x13,
+            _ => unreachable!("addition-chain step multiplies by an unsupported power"),
+        };
+        acc = mul_g::<P0, P1, P2, P3, G>(&sqr_n::<P0, P1, P2, P3, G>(&acc, n), by);
+    }
+    let v = sqr_n::<P0, P1, P2, P3, G>(&acc, final_squarings);
+
+    let uv = mul_g::<P0, P1, P2, P3, G>(&x, &v);
+    let x3 = mul_g::<P0, P1, P2, P3, G>(&uv, &v);
+    let x2 = sqr_n::<P0, P1, P2, P3, G>(&x3, 8);
+    let x1 = sqr_n::<P0, P1, P2, P3, G>(&x2, 8);
+    let x0 = sqr_n::<P0, P1, P2, P3, G>(&x1, 8);
+
+    let mut out = [[[[0u64; 4]; 4]; G]; 5];
+    for (out, values) in out.iter_mut().zip([&uv, &x0, &x1, &x2, &x3]) {
+        for (out, value) in out.iter_mut().zip(values) {
+            *out = unpack(&mul::<P0, P1, P2, P3>(value, &c_out));
+        }
+    }
+    out
 }
 
 /// A Pasta field whose square-root exponentiation can run in [`sqrt_chain`].
