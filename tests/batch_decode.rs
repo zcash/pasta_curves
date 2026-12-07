@@ -80,6 +80,15 @@ fn encoding<C: CurveAffine<Repr = [u8; 32]>>() -> BoxedStrategy<[u8; 32]> {
     .boxed()
 }
 
+/// Each encoding of a batch decodes as `from_bytes` decodes it alone.
+fn matches_from_bytes<C: CurveAffine<Repr = [u8; 32]>>(encodings: Vec<[u8; 32]>) {
+    let expected: Vec<Option<C>> = encodings
+        .iter()
+        .map(|bytes| Option::<C>::from(C::from_bytes(bytes)))
+        .collect();
+    assert_eq!(C::batch_decode_vartime(&encodings), expected);
+}
+
 /// Batches decode independently: decoding `a` followed by `b` gives the
 /// results for `a` followed by those for `b`. Up to 19 encodings each, so the
 /// concatenation crosses the decoder's chunk boundaries and every remainder
@@ -92,6 +101,20 @@ fn concatenation<C: CurveAffine<Repr = [u8; 32]>>(a: Vec<[u8; 32]>, b: Vec<[u8; 
 }
 
 proptest! {
+    #[test]
+    fn batch_decode_matches_from_bytes_pallas(
+        encodings in proptest::collection::vec(encoding::<pallas::Affine>(), 0..40),
+    ) {
+        matches_from_bytes::<pallas::Affine>(encodings);
+    }
+
+    #[test]
+    fn batch_decode_matches_from_bytes_vesta(
+        encodings in proptest::collection::vec(encoding::<vesta::Affine>(), 0..40),
+    ) {
+        matches_from_bytes::<vesta::Affine>(encodings);
+    }
+
     #[test]
     fn batch_decode_concatenates_pallas(
         a in proptest::collection::vec(encoding::<pallas::Affine>(), 0..20),
