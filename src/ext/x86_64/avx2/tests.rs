@@ -3,6 +3,8 @@
 //! including the limb pattern that maximizes every column sum, which random
 //! inputs essentially never produce), the strategies that draw such inputs and
 //! lane permutations for the property tests, and the check of a vector result.
+//! The tests here establish the module's documented bounds for every input, by
+//! computing the worst cases.
 
 use core::arch::x86_64::*;
 use ff::Field;
@@ -10,7 +12,7 @@ use proptest::prelude::*;
 use std::{vec, vec::Vec};
 use subtle::ConstantTimeEq;
 
-use super::lanes::{BITS, L, MASK, V, unpack};
+use super::lanes::{BITS, L, MASK, V, pasta_limbs29, to29, unpack};
 
 pub(super) const P_PALLAS: [u64; 4] = [0x992d30ed00000001, 0x224698fc094cf91b, 0, 1 << 62];
 pub(super) const P_VESTA: [u64; 4] = [0x8c46eb2100000001, 0x224698fc0994a8dd, 0, 1 << 62];
@@ -180,4 +182,82 @@ pub(super) fn lane_permutation() -> impl Strategy<Value = [usize; 4]> {
 /// `perm[k]` of `x`.
 pub(super) fn permute<T: Copy>(x: &[T; 4], perm: &[usize; 4]) -> [T; 4] {
     core::array::from_fn(|k| x[perm[k]])
+}
+
+/// The largest radix-2^29 limbs of an input below `2p`: limbs 0 to 7 below
+/// 2^29, and limb 8 at most that of `2p - 1`.
+fn max_input_limbs(p: &[u64; 4]) -> [u64; L] {
+    let top = to29(&sub(&add(p, p), &[1, 0, 0, 0]))[L - 1];
+    core::array::from_fn(|i| if i + 1 < L { MASK } else { top })
+}
+
+/// The largest sum that any column of a Montgomery product reaches, for two
+/// inputs below `2p`: the products of the largest limbs, the reduction terms
+/// of the largest digits against `p`'s limbs (the top one is the shift by
+/// 22), the digit itself in the columns that compute one (`p`'s limb 0 is
+/// 1), and the largest carry. `sqr` sums the same products, with the cross
+/// ones doubled instead of added twice, so the bound covers it too.
+fn max_column_sum(p: &[u64; 4]) -> u128 {
+    let a = max_input_limbs(p).map(u128::from);
+    let p29 = pasta_limbs29(p).map(u128::from);
+    let digit = u128::from(MASK);
+    let (mut carry, mut worst) = (0u128, 0u128);
+    for c in 0..2 * L - 1 {
+        let pairs = |i: usize| c.checked_sub(i).filter(|&j| j < L).map(|j| (i, j));
+        let mut col = carry;
+        col += (0..L).filter_map(pairs).map(|(i, j)| a[i] * a[j]).sum::<u128>();
+        col += (1..L).filter_map(pairs).map(|(j, _)| digit * p29[j]).sum::<u128>();
+        if c < L {
+            col += digit;
+        }
+        worst = worst.max(col);
+        carry = col >> BITS;
+    }
+    worst
+}
+
+/// `k x` for a 256-bit `x`, as a 320-bit little-endian integer.
+fn mul_small(x: &[u64; 4], k: u64) -> [u64; 5] {
+    let mut out = [0; 5];
+    let mut carry = 0u128;
+    for i in 0..4 {
+        let t = u128::from(x[i]) * u128::from(k) + carry;
+        out[i] = t as u64;
+        carry = t >> 64;
+    }
+    out[4] = carry as u64;
+    out
+}
+
+/// `a <= b` for 320-bit little-endian integers.
+fn le(a: &[u64; 5], b: &[u64; 5]) -> bool {
+    (0..5).rev().find(|&i| a[i] != b[i]).is_none_or(|i| a[i] < b[i])
+}
+
+#[test]
+fn column_sums_fit_in_64_bits() {
+    for p in [P_PALLAS, P_VESTA] {
+        assert!(max_column_sum(&p) < 1 << 64);
+        // `vpmuludq` multiplies the low 32 bits of each lane: every input limb,
+        // doubled in `sqr`, every digit and every limb of `p` must fit.
+        assert!(max_input_limbs(&p).iter().all(|&limb| 2 * limb < 1 << 32));
+        assert!(pasta_limbs29(&p).iter().all(|&limb| limb < 1 << 32));
+    }
+}
+
+#[test]
+fn montgomery_results_stay_below_1_04_p() {
+    for p in [P_PALLAS, P_VESTA] {
+        // A result is (t + Q p) / R' with t < 4p^2 and Q < R', so it is below
+        // 4p^2 / R' + p, which is at most 1.04 p when 100 p <= R' = 2^261.
+        let r_prime = [0, 0, 0, 0, 1 << (BITS as usize * L - 256)];
+        let hundred_p = mul_small(&p, 100);
+        assert!(le(&hundred_p, &r_prime));
+        // 1.04 p < 2^255, as 104 p < 100 * 2^255 = 50 * 2^256: a result keeps
+        // limb 8 below 2^23, the bound that the column sums assume for an
+        // input, so the bounds hold again at every step of a chain.
+        let hundred_four_p = mul_small(&p, 104);
+        assert!(hundred_four_p[4] < 50);
+        assert!(to29(&p)[L - 1] < 1 << 23);
+    }
 }
