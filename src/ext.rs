@@ -83,6 +83,8 @@ if_ext! {
 pub(crate) mod chain;
 #[cfg(feature = "sqrt-table")]
 mod fields;
+#[cfg(all(test, feature = "sqrt-table"))]
+mod tests;
 
 if_ext! {
     mod sqrt;
