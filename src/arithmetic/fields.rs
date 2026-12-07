@@ -372,7 +372,12 @@ impl<F: SqrtTableHelpers> SqrtTables<F> {
 
     /// [`Self::sqrt_alt`] of `N = 4 * G` values, with the exponentiation in
     /// four-way AVX2 lanes. The table-driven finish stays scalar.
-    #[cfg(all(feature = "asm", target_arch = "x86_64", not(pasta_curves_noasm)))]
+    #[cfg(all(
+        feature = "asm",
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        not(pasta_curves_noasm)
+    ))]
     pub fn sqrt_alt_avx2<const G: usize, const N: usize>(&self, u: &[F; N]) -> [(Choice, F); N]
     where
         F: super::avx2_sqrt::Avx2Chain,

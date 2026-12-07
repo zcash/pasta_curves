@@ -7,10 +7,12 @@
 //!
 //! # Availability
 //!
-//! This module requires `asm` and `sqrt-table`, and respects `pasta_curves_noasm`.
-//! Entry points check AVX2, XSAVE/OSXSAVE and enabled XMM/YMM state at runtime,
-//! including in no_std builds. Scalar interleaved decoding remains the fallback;
-//! BMI2/ADX availability alone is deliberately not treated as an AVX2 guarantee.
+//! This module requires `asm` and `sqrt-table`, respects `pasta_curves_noasm`,
+//! and is compiled only when AVX2 is enabled for the whole build
+//! (`-C target-feature=+avx2`, or a `-C target-cpu` that implies it). The
+//! compiler then already assumes AVX2 everywhere, so no runtime check is needed.
+//! Builds without it, such as generic x86-64 releases, keep the scalar
+//! interleaved decoding.
 //!
 //! # Arithmetic
 //!
@@ -39,38 +41,6 @@
 #![allow(unused_unsafe)]
 
 use core::arch::x86_64::*;
-use core::sync::atomic::{AtomicU8, Ordering};
-
-static AVX2: AtomicU8 = AtomicU8::new(0);
-
-/// Whether this CPU and operating system permit AVX2 instructions.
-#[inline]
-pub(crate) fn available() -> bool {
-    match AVX2.load(Ordering::Relaxed) {
-        1 => false,
-        2 => true,
-        _ => detect(),
-    }
-}
-
-#[cold]
-fn detect() -> bool {
-    // SAFETY: CPUID is baseline on x86-64. XGETBV is called only when XSAVE,
-    // OSXSAVE and AVX are supported; XCR0 must enable both XMM and YMM state.
-    #[allow(unused_unsafe)]
-    let supported = unsafe {
-        let max = __cpuid(0).eax;
-        max >= 7 && {
-            let state = __cpuid(1).ecx;
-            let required = (1 << 26) | (1 << 27) | (1 << 28);
-            state & required == required
-                && _xgetbv(0) & 6 == 6
-                && __cpuid_count(7, 0).ebx & (1 << 5) != 0
-        }
-    };
-    AVX2.store(if supported { 2 } else { 1 }, Ordering::Relaxed);
-    supported
-}
 
 use super::fields::SqrtTableHelpers;
 
@@ -114,7 +84,8 @@ const fn pasta_limbs29(p: &[u64; 4]) -> [u64; L] {
 #[target_feature(enable = "avx2")]
 #[inline]
 unsafe fn mul<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V, b: &V) -> V {
-    // SAFETY: callers establish AVX2 availability; lane bounds are documented above.
+    // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
+    // bounds are documented above.
     unsafe {
         let p = const { pasta_limbs29(&[P0, P1, P2, P3]) };
         {
@@ -445,7 +416,8 @@ unsafe fn mul<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V,
 #[target_feature(enable = "avx2")]
 #[inline]
 unsafe fn sqr<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V) -> V {
-    // SAFETY: callers establish AVX2 availability; lane bounds are documented above.
+    // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
+    // bounds are documented above.
     unsafe {
         let p = const { pasta_limbs29(&[P0, P1, P2, P3]) };
         {
@@ -677,7 +649,8 @@ unsafe fn sqr<const P0: u64, const P1: u64, const P2: u64, const P3: u64>(a: &V)
 #[target_feature(enable = "avx2")]
 #[inline]
 unsafe fn pack(x: &[[u64; 4]; 4]) -> V {
-    // SAFETY: callers establish AVX2 availability; lane bounds are documented above.
+    // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
+    // bounds are documented above.
     unsafe {
         let l = [to29(&x[0]), to29(&x[1]), to29(&x[2]), to29(&x[3])];
         let mut v = [_mm256_setzero_si256(); L];
@@ -698,7 +671,8 @@ unsafe fn pack(x: &[[u64; 4]; 4]) -> V {
 #[target_feature(enable = "avx2")]
 #[inline]
 unsafe fn unpack(v: &V) -> [[u64; 4]; 4] {
-    // SAFETY: callers establish AVX2 availability; lane bounds are documented above.
+    // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
+    // bounds are documented above.
     unsafe {
         let mut limbs = [[0u64; 4]; L];
         for (dst, src) in limbs.iter_mut().zip(&v.0) {
@@ -728,7 +702,8 @@ unsafe fn sqr_n<const P0: u64, const P1: u64, const P2: u64, const P3: u64, cons
     a: &[V; G],
     n: u32,
 ) -> [V; G] {
-    // SAFETY: callers establish AVX2 availability; lane bounds are documented above.
+    // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
+    // bounds are documented above.
     unsafe {
         let mut t = *a;
         for _ in 0..n {
@@ -747,7 +722,8 @@ unsafe fn mul_g<const P0: u64, const P1: u64, const P2: u64, const P3: u64, cons
     a: &[V; G],
     b: &[V; G],
 ) -> [V; G] {
-    // SAFETY: callers establish AVX2 availability; lane bounds are documented above.
+    // SAFETY: AVX2 is enabled for the whole build, as this module requires; lane
+    // bounds are documented above.
     unsafe {
         let mut t = *a;
         for (t, b) in t.iter_mut().zip(b) {
@@ -770,12 +746,7 @@ unsafe fn mul_g<const P0: u64, const P1: u64, const P2: u64, const P3: u64, cons
 /// `v = u^((t-1)/2)`, `x3 = uv * v`, and `x2`, `x1`, `x0` are `x3` squared 8,
 /// 16 and 24 times: the inputs of the table-driven square-root finish.
 ///
-/// # Safety
-///
-/// The CPU and operating system must support AVX2, including enabled XMM/YMM
-/// state. Callers must first check [`available`].
-#[target_feature(enable = "avx2")]
-pub(crate) unsafe fn sqrt_chain<
+pub(crate) fn sqrt_chain<
     const P0: u64,
     const P1: u64,
     const P2: u64,
@@ -788,7 +759,8 @@ pub(crate) unsafe fn sqrt_chain<
     steps: &[(u32, u32)],
     final_squarings: u32,
 ) -> [Lanes<G>; 5] {
-    // SAFETY: callers establish AVX2 availability; lane bounds are documented above.
+    // SAFETY: this module is compiled only with AVX2 enabled for the whole build;
+    // lane bounds are documented above.
     unsafe {
         let c_in = pack(&[*c_in; 4]);
         let c_out = pack(&[*c_out; 4]);

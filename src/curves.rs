@@ -879,10 +879,12 @@ macro_rules! new_curve_impl {
                     Self::decode_chunk::<8>(chunk, &mut out);
                 }
                 let rest = chunks.remainder();
-                #[cfg(all(feature = "asm", target_arch = "x86_64", not(pasta_curves_noasm)))]
-                let vectorized = crate::arithmetic::avx2_sqrt::available();
-                #[cfg(not(all(feature = "asm", target_arch = "x86_64", not(pasta_curves_noasm))))]
-                let vectorized = false;
+                let vectorized = cfg!(all(
+                    feature = "asm",
+                    target_arch = "x86_64",
+                    target_feature = "avx2",
+                    not(pasta_curves_noasm)
+                ));
                 match rest.len() {
                     0 => {}
                     1 => out.push(Self::from_bytes(&rest[0]).into()),
@@ -933,8 +935,13 @@ macro_rules! new_curve_impl {
             }
 
             fn square_roots<const K: usize>(rhs: &[$base; K]) -> [(Choice, $base); K] {
-                #[cfg(all(feature = "asm", target_arch = "x86_64", not(pasta_curves_noasm)))]
-                if crate::arithmetic::avx2_sqrt::available() {
+                #[cfg(all(
+                    feature = "asm",
+                    target_arch = "x86_64",
+                    target_feature = "avx2",
+                    not(pasta_curves_noasm)
+                ))]
+                {
                     if K == 4 {
                         let rhs: &[$base; 4] = rhs[..].try_into().unwrap();
                         let roots = $base::sqrt_alt_avx2::<1, 4>(rhs);
@@ -1006,8 +1013,8 @@ macro_rules! new_curve_impl {
 
             /// Decodes public compressed points with interleaved square-root chains; see
             /// [`CurveAffine::batch_decode_vartime`]. With `asm` on x86-64, decoding also uses
-            /// AVX2 when the CPU and operating system support it; other targets, unsupported CPUs
-            /// and `--cfg pasta_curves_noasm` keep scalar chains.
+            /// AVX2 when the build enables it (`-C target-feature=+avx2`, or a `-C target-cpu`
+            /// that implies it); other builds and `--cfg pasta_curves_noasm` keep scalar chains.
             #[cfg(feature = "sqrt-table")]
             fn batch_decode_vartime(bytes: &[Self::Repr]) -> alloc::vec::Vec<Option<Self>> {
                 Self::batch_from_bytes_vartime(bytes)

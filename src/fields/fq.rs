@@ -1522,6 +1522,7 @@ impl Fq {
     feature = "asm",
     feature = "sqrt-table",
     target_arch = "x86_64",
+    target_feature = "avx2",
     not(pasta_curves_noasm)
 ))]
 impl crate::arithmetic::avx2_sqrt::Avx2Chain for Fq {
@@ -1535,16 +1536,9 @@ impl crate::arithmetic::avx2_sqrt::Avx2Chain for Fq {
         Fq(limbs).sub_portable(&MODULUS)
     }
 
-    // The one call into AVX2 code; `unused_unsafe` when AVX2 is enabled for
-    // the whole build.
-    #[allow(unsafe_code, unused_unsafe)]
     fn sqrt_chain<const G: usize>(
         u: &crate::arithmetic::avx2_sqrt::Lanes<G>,
     ) -> [crate::arithmetic::avx2_sqrt::Lanes<G>; 5] {
-        assert!(
-            crate::arithmetic::avx2_sqrt::available(),
-            "AVX2 requires CPU and OS support"
-        );
         // The addition chain of `pow_by_t_minus1_over2`, as (squarings, power).
         const STEPS: &[(u32, u32)] = &[
             (129, 1),
@@ -1572,16 +1566,13 @@ impl crate::arithmetic::avx2_sqrt::Avx2Chain for Fq {
         let c_in = core::array::from_fn(|i| {
             u64::from_le_bytes(c_in[8 * i..8 * i + 8].try_into().unwrap())
         });
-        // SAFETY: the cached runtime check above establishes AVX2 and enabled YMM state.
-        unsafe {
-            crate::arithmetic::avx2_sqrt::sqrt_chain::<
-                { MODULUS.0[0] },
-                { MODULUS.0[1] },
-                { MODULUS.0[2] },
-                { MODULUS.0[3] },
-                G,
-            >(u, &c_in, &R.0, STEPS, 4)
-        }
+        crate::arithmetic::avx2_sqrt::sqrt_chain::<
+            { MODULUS.0[0] },
+            { MODULUS.0[1] },
+            { MODULUS.0[2] },
+            { MODULUS.0[3] },
+            G,
+        >(u, &c_in, &R.0, STEPS, 4)
     }
 }
 
@@ -1589,6 +1580,7 @@ impl crate::arithmetic::avx2_sqrt::Avx2Chain for Fq {
     feature = "asm",
     feature = "sqrt-table",
     target_arch = "x86_64",
+    target_feature = "avx2",
     not(pasta_curves_noasm)
 ))]
 impl Fq {

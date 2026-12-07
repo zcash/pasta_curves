@@ -9,8 +9,9 @@ and this project adheres to Rust's notion of
 
 ### Changed
 - Public point batch decoding uses four-lane AVX2 square-root arithmetic on
-  x86-64 with `asm` and `sqrt-table` when runtime CPU and OS state checks permit
-  it. Unsupported environments retain the scalar backend.
+  x86-64 with `asm` and `sqrt-table` when the build enables AVX2
+  (`-C target-feature=+avx2`, or a `-C target-cpu` that implies it). Other
+  builds retain the scalar backend.
 
 ## [0.6.4] - 2026-11-25
 ### Added

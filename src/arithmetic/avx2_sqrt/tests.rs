@@ -80,7 +80,7 @@ fn edge_values(p: &[u64; 4]) -> Vec<[u64; 4]> {
 unsafe fn raw_limbs(v: &V) -> [[u64; 4]; L] {
     let mut out = [[0u64; 4]; L];
     for (dst, src) in out.iter_mut().zip(&v.0) {
-        // SAFETY: the caller checked AVX2; this stores exactly the 32 bytes of `dst`.
+        // SAFETY: AVX2 is enabled for the build; this stores exactly the 32 bytes of `dst`.
         unsafe { _mm256_storeu_si256(dst.as_mut_ptr() as *mut __m256i, *src) };
     }
     out
@@ -90,9 +90,6 @@ macro_rules! field_tests {
     ($name:ident, $field:ty, $p:expr) => {
         #[test]
         fn $name() {
-            if !available() {
-                return;
-            }
             type F = $field;
             const P: [u64; 4] = $p;
             // Interprets an integer below 2p as an R'-domain residue, as
@@ -109,7 +106,7 @@ macro_rules! field_tests {
                 assert_eq!(canonical, int(value) * r_inv);
             }
             let check = |out: &V, expected: &[F; 4]| {
-                // SAFETY: AVX2 was checked at the start of this test.
+                // SAFETY: AVX2 is enabled for the whole build.
                 let raw = unsafe { raw_limbs(out) };
                 for lane in 0..4 {
                     for (i, limb) in raw.iter().enumerate() {
@@ -117,7 +114,7 @@ macro_rules! field_tests {
                         assert!(limb[lane] < bound, "limb {i} out of range");
                     }
                 }
-                // SAFETY: AVX2 was checked at the start of this test.
+                // SAFETY: AVX2 is enabled for the whole build.
                 let ints = unsafe { unpack(out) };
                 for lane in 0..4 {
                     assert!(lt(&ints[lane], &two_p), "result not below 2p");
@@ -166,10 +163,3 @@ macro_rules! field_tests {
 
 field_tests!(pallas_base_edges, crate::Fp, P_PALLAS);
 field_tests!(vesta_base_edges, crate::Fq, P_VESTA);
-
-#[test]
-fn cached_avx2_detection_matches_standard_runtime_detection() {
-    let expected = std::is_x86_feature_detected!("avx2");
-    assert_eq!(available(), expected);
-    assert_eq!(available(), expected);
-}
