@@ -1,6 +1,7 @@
 //! The square-root exponentiation, written once for every extension.
 
 use super::{PastaField, Vectors};
+use crate::limbs::Limbs;
 
 /// The square-root exponentiation of `N = G * B::LANES` field elements, in `G`
 /// vectors of extension `B`.
@@ -43,7 +44,7 @@ pub(crate) fn sqrt_chain<B: Vectors, F: PastaField, const G: usize, const N: usi
         t
     };
 
-    let limbs: [[u64; 4]; N] = core::array::from_fn(|k| u[k].limbs());
+    let limbs: [Limbs; N] = core::array::from_fn(|k| u[k].limbs());
     let x: [B::Vector; G] =
         core::array::from_fn(|g| B::mul::<F>(&B::pack(&limbs[g * lanes..(g + 1) * lanes]), &c_in));
 
@@ -75,7 +76,7 @@ pub(crate) fn sqrt_chain<B: Vectors, F: PastaField, const G: usize, const N: usi
     let x0 = sqr_n(&x1, 8);
 
     [uv, x0, x1, x2, x3].map(|values| {
-        let mut out = [[0u64; 4]; N];
+        let mut out: [Limbs; N] = [[0; 4]; N];
         for (g, value) in values.iter().enumerate() {
             B::unpack(
                 &B::mul::<F>(value, &c_out),

@@ -82,6 +82,8 @@ if_ext! {
 #[cfg(feature = "sqrt-table")]
 pub(crate) mod chain;
 #[cfg(feature = "sqrt-table")]
+use crate::limbs::Limbs;
+#[cfg(feature = "sqrt-table")]
 mod fields;
 #[cfg(all(test, feature = "sqrt-table"))]
 mod tests;
@@ -136,13 +138,13 @@ ext_gate! { attr_without allow(dead_code);
     /// it is unused without one.
     pub(crate) trait PastaField: ff::PrimeField {
         /// The modulus, as little-endian 64-bit limbs.
-        const MODULUS_LIMBS: [u64; 4];
+        const MODULUS_LIMBS: Limbs;
         /// The addition chain of `(t - 1) / 2`, where `p - 1 = 2^32 t`.
         const SQRT_CHAIN: chain::Chain;
         /// Canonical Montgomery limbs (`a * 2^256 mod p`).
-        fn limbs(&self) -> [u64; 4];
+        fn limbs(&self) -> Limbs;
         /// Builds an element from Montgomery limbs below `2p`.
-        fn from_limbs_lazy(limbs: [u64; 4]) -> Self;
+        fn from_limbs_lazy(limbs: Limbs) -> Self;
     }
 }
 
@@ -161,11 +163,11 @@ if_ext! {
         /// One vector of [`Self::LANES`] field elements.
         type Vector: Copy;
         /// Loads [`Self::LANES`] little-endian integers below `2p`.
-        fn pack(x: &[[u64; 4]]) -> Self::Vector;
+        fn pack(x: &[Limbs]) -> Self::Vector;
         /// Loads the same integer below `2p` into every lane.
-        fn splat(x: &[u64; 4]) -> Self::Vector;
+        fn splat(x: &Limbs) -> Self::Vector;
         /// Stores the lanes as little-endian integers, each below `2p`.
-        fn unpack(v: &Self::Vector, out: &mut [[u64; 4]]);
+        fn unpack(v: &Self::Vector, out: &mut [Limbs]);
         /// Lane-wise Montgomery product modulo `F`'s modulus, below `2p` for
         /// inputs below `2p`.
         fn mul<F: PastaField>(a: &Self::Vector, b: &Self::Vector) -> Self::Vector;

@@ -50,6 +50,7 @@ mod sqrt;
 mod square;
 
 use crate::ext::{PastaField, Vectors};
+use crate::limbs::Limbs;
 
 /// The AVX2 extension: four field elements per vector, in radix 2^29.
 pub(crate) struct Avx2;
@@ -59,15 +60,15 @@ impl Vectors for Avx2 {
     const RADIX_BITS: u32 = lanes::BITS as u32 * lanes::L as u32;
     type Vector = lanes::V;
 
-    fn pack(x: &[[u64; 4]]) -> lanes::V {
+    fn pack(x: &[Limbs]) -> lanes::V {
         lanes::pack(&core::array::from_fn(|k| x[k]))
     }
 
-    fn splat(x: &[u64; 4]) -> lanes::V {
+    fn splat(x: &Limbs) -> lanes::V {
         lanes::pack(&[*x; 4])
     }
 
-    fn unpack(v: &lanes::V, out: &mut [[u64; 4]]) {
+    fn unpack(v: &lanes::V, out: &mut [Limbs]) {
         out.copy_from_slice(&lanes::unpack(v));
     }
 
