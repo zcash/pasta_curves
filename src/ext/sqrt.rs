@@ -1,6 +1,7 @@
 //! The square-root exponentiation, written once for every extension.
 
 use super::{PastaField, Vectors};
+use crate::arithmetic::SQRT_TABLE_DIGIT_BITS;
 use crate::limbs::Limbs;
 
 /// The square-root exponentiation of `N = G * B::LANES` field elements, in `G`
@@ -73,9 +74,9 @@ where
 
     let uv = mul(&x, &v);
     let x3 = mul(&uv, &v);
-    let x2 = sqr_n(&x3, 8);
-    let x1 = sqr_n(&x2, 8);
-    let x0 = sqr_n(&x1, 8);
+    let x2 = sqr_n(&x3, SQRT_TABLE_DIGIT_BITS);
+    let x1 = sqr_n(&x2, SQRT_TABLE_DIGIT_BITS);
+    let x0 = sqr_n(&x1, SQRT_TABLE_DIGIT_BITS);
 
     [uv, x0, x1, x2, x3].map(|values| {
         let mut out: [Limbs; N] = [[0; 4]; N];

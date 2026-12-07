@@ -6,7 +6,7 @@ use proptest::prelude::*;
 
 use super::super::lanes::LANES;
 use super::super::tests::{P_PALLAS, P_VESTA, below_2p, edge_values, lt};
-use crate::arithmetic::SqrtTableHelpers;
+use crate::arithmetic::{SQRT_TABLE_DIGIT_BITS, SqrtTableHelpers};
 use crate::ext::PastaField;
 use crate::limbs::Limbs;
 
@@ -78,9 +78,9 @@ where
         let v = u.map(|u| u.pow_by_t_minus1_over2());
         let uv: [F; K] = core::array::from_fn(|k| u[k] * v[k]);
         let x3: [F; K] = core::array::from_fn(|k| uv[k] * v[k]);
-        let x2 = x3.map(|x| sqr_n(x, 8));
-        let x1 = x2.map(|x| sqr_n(x, 8));
-        let x0 = x1.map(|x| sqr_n(x, 8));
+        let x2 = x3.map(|x| sqr_n(x, SQRT_TABLE_DIGIT_BITS));
+        let x1 = x2.map(|x| sqr_n(x, SQRT_TABLE_DIGIT_BITS));
+        let x0 = x1.map(|x| sqr_n(x, SQRT_TABLE_DIGIT_BITS));
         [uv, x0, x1, x2, x3]
     };
     assert_eq!(crate::ext::sqrt_chain(&u), Some(expected));
