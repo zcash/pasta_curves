@@ -7,13 +7,14 @@ use proptest::prelude::*;
 use super::super::tests::{P_PALLAS, P_VESTA, below_2p, edge_values, lt};
 use crate::arithmetic::SqrtTableHelpers;
 use crate::ext::PastaField;
+use crate::limbs::Limbs;
 
 macro_rules! sqrt_tests {
     ($name:ident, $field:ty, $p:expr) => {
         #[test]
         fn $name() {
             type F = $field;
-            const P: [u64; 4] = $p;
+            const P: Limbs = $p;
             let edges = edge_values(&P);
 
             // Any value below 2p is normalized to its canonical residue.
@@ -32,7 +33,7 @@ macro_rules! sqrt_tests {
 
             // The square roots against the scalar ones, on extreme canonical
             // Montgomery limbs, in two vectors and in one.
-            let canonical: Vec<[u64; 4]> = edges.into_iter().filter(|x| lt(x, &P)).collect();
+            let canonical: Vec<Limbs> = edges.into_iter().filter(|x| lt(x, &P)).collect();
             for us in canonical.chunks(8) {
                 let u: [F; 8] = core::array::from_fn(|k| F::from_limbs_lazy(us[k % us.len()]));
                 let four: [F; 4] = core::array::from_fn(|k| u[k]);
@@ -54,7 +55,7 @@ sqrt_tests!(vesta_base_edges, crate::Fq, P_VESTA);
 
 /// Field elements: uniform ones, and ones whose Montgomery limbs are any
 /// value below `2p` once normalized, which reaches the limbs near `p`.
-fn element<F: PastaField>(p: [u64; 4], from_u512: fn([u64; 8]) -> F) -> BoxedStrategy<F> {
+fn element<F: PastaField>(p: Limbs, from_u512: fn([u64; 8]) -> F) -> BoxedStrategy<F> {
     prop_oneof![
         any::<[u64; 8]>().prop_map(from_u512),
         below_2p(p).prop_map(F::from_limbs_lazy),

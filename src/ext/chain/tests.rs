@@ -1,13 +1,14 @@
 use super::{Chain, FP, FQ};
+use crate::limbs::Limbs;
 
 /// `2 * a` on 256-bit little-endian integers, which must not overflow.
-fn double(a: [u64; 4]) -> [u64; 4] {
+fn double(a: Limbs) -> Limbs {
     assert_eq!(a[3] >> 63, 0, "the exponent overflows");
     core::array::from_fn(|i| (a[i] << 1) | if i > 0 { a[i - 1] >> 63 } else { 0 })
 }
 
 /// `a + k` on 256-bit little-endian integers, which must not overflow.
-fn add_small(a: [u64; 4], k: u64) -> [u64; 4] {
+fn add_small(a: Limbs, k: u64) -> Limbs {
     let mut out = a;
     let mut carry = k;
     for limb in out.iter_mut() {
@@ -21,7 +22,7 @@ fn add_small(a: [u64; 4], k: u64) -> [u64; 4] {
 
 /// The exponent that `chain` computes: each squaring doubles it, and each
 /// product by `u^k` adds `k`.
-fn exponent(chain: &Chain) -> [u64; 4] {
+fn exponent(chain: &Chain) -> Limbs {
     let mut e = [1, 0, 0, 0];
     for &(n, k) in chain.steps {
         assert!([1, 3, 7, 9, 11, 13].contains(&k), "unsupported power {k}");
@@ -32,7 +33,7 @@ fn exponent(chain: &Chain) -> [u64; 4] {
 
 /// `(t - 1) / 2`, where `p - 1 = 2^32 t`: the 256-bit `p >> 33`, since `p` is
 /// `1 mod 2^32` and `t` is odd.
-fn t_minus1_over2(p: [u64; 4]) -> [u64; 4] {
+fn t_minus1_over2(p: Limbs) -> Limbs {
     assert_eq!(
         p[0] & 0x1_ffff_ffff,
         0x1_0000_0001,

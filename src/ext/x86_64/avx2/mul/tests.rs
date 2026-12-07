@@ -7,16 +7,17 @@ use super::super::tests::{
 };
 use super::mul;
 use crate::ext::PastaField;
+use crate::limbs::Limbs;
 
 macro_rules! mul_tests {
     ($name:ident, $field:ty, $p:expr) => {
         #[test]
         fn $name() {
             type F = $field;
-            const P: [u64; 4] = $p;
+            const P: Limbs = $p;
             // Interprets an integer below 2p as an R'-domain residue, as the
             // arithmetic does.
-            let int = |x: [u64; 4]| F::from_raw(x);
+            let int = |x: Limbs| F::from_raw(x);
             let r_prime_inv = F::from(2).pow_vartime([261]).invert().unwrap();
             let edges = edge_vectors(&P);
             for a in &edges {
@@ -37,10 +38,10 @@ mul_tests!(vesta_base_edges, crate::Fq, P_VESTA);
 /// `mul` on one pair of vectors: each lane is the Montgomery product modulo `p`,
 /// with every limb in its bound and the value below `2p`.
 fn mul_law<F: PastaField + ConstantTimeEq>(
-    p: &[u64; 4],
-    int: fn([u64; 4]) -> F,
-    a: [[u64; 4]; 4],
-    b: [[u64; 4]; 4],
+    p: &Limbs,
+    int: fn(Limbs) -> F,
+    a: [Limbs; 4],
+    b: [Limbs; 4],
 ) {
     let r_prime_inv = F::from(2).pow_vartime([261]).invert().unwrap();
     let m = mul::<F>(&pack(&a), &pack(&b));
@@ -62,7 +63,7 @@ proptest::proptest! {
 
 /// The lanes of `mul` are independent: permuting the lanes of both inputs
 /// permutes the lanes of the result, limb for limb.
-fn mul_lanes_independent<F: PastaField>(a: [[u64; 4]; 4], b: [[u64; 4]; 4], perm: [usize; 4]) {
+fn mul_lanes_independent<F: PastaField>(a: [Limbs; 4], b: [Limbs; 4], perm: [usize; 4]) {
     let m = raw_limbs(&mul::<F>(&pack(&a), &pack(&b)));
     let permuted = raw_limbs(&mul::<F>(
         &pack(&permute(&a, &perm)),

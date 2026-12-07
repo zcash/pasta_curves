@@ -13,11 +13,12 @@ use std::{vec, vec::Vec};
 use subtle::ConstantTimeEq;
 
 use super::lanes::{BITS, L, MASK, V, pasta_limbs29, to29, unpack};
+use crate::limbs::Limbs;
 
-pub(super) const P_PALLAS: [u64; 4] = [0x992d30ed00000001, 0x224698fc094cf91b, 0, 1 << 62];
-pub(super) const P_VESTA: [u64; 4] = [0x8c46eb2100000001, 0x224698fc0994a8dd, 0, 1 << 62];
+pub(super) const P_PALLAS: Limbs = [0x992d30ed00000001, 0x224698fc094cf91b, 0, 1 << 62];
+pub(super) const P_VESTA: Limbs = [0x8c46eb2100000001, 0x224698fc0994a8dd, 0, 1 << 62];
 
-pub(super) fn add(a: &[u64; 4], b: &[u64; 4]) -> [u64; 4] {
+pub(super) fn add(a: &Limbs, b: &Limbs) -> Limbs {
     let mut out = [0; 4];
     let mut carry = 0u128;
     for i in 0..4 {
@@ -29,7 +30,7 @@ pub(super) fn add(a: &[u64; 4], b: &[u64; 4]) -> [u64; 4] {
     out
 }
 
-pub(super) fn sub(a: &[u64; 4], b: &[u64; 4]) -> [u64; 4] {
+pub(super) fn sub(a: &Limbs, b: &Limbs) -> Limbs {
     let mut out = [0; 4];
     let mut borrow = 0i128;
     for i in 0..4 {
@@ -41,21 +42,21 @@ pub(super) fn sub(a: &[u64; 4], b: &[u64; 4]) -> [u64; 4] {
     out
 }
 
-pub(super) fn lt(a: &[u64; 4], b: &[u64; 4]) -> bool {
+pub(super) fn lt(a: &Limbs, b: &Limbs) -> bool {
     (0..4)
         .rev()
         .find(|&i| a[i] != b[i])
         .is_some_and(|i| a[i] < b[i])
 }
 
-pub(super) fn pow2(k: usize) -> [u64; 4] {
+pub(super) fn pow2(k: usize) -> Limbs {
     let mut out = [0; 4];
     out[k / 64] = 1 << (k % 64);
     out
 }
 
 /// Integers below `2p` that stress the column sums and the `2p` bound.
-pub(super) fn edge_values(p: &[u64; 4]) -> Vec<[u64; 4]> {
+pub(super) fn edge_values(p: &Limbs) -> Vec<Limbs> {
     let one = [1, 0, 0, 0];
     let two_p = add(p, p);
     let mut v = vec![
@@ -102,8 +103,8 @@ pub(super) fn raw_limbs(v: &V) -> [[u64; 4]; L] {
 pub(super) fn check<F: Field + ConstantTimeEq>(
     out: &V,
     expected: &[F; 4],
-    p: &[u64; 4],
-    int: impl Fn([u64; 4]) -> F,
+    p: &Limbs,
+    int: impl Fn(Limbs) -> F,
 ) {
     let two_p = add(p, p);
     let raw = raw_limbs(out);
@@ -121,7 +122,7 @@ pub(super) fn check<F: Field + ConstantTimeEq>(
 }
 
 /// The edge values of `p` in vectors of four, the last one padded by repetition.
-pub(super) fn edge_vectors(p: &[u64; 4]) -> Vec<[[u64; 4]; 4]> {
+pub(super) fn edge_vectors(p: &Limbs) -> Vec<[Limbs; 4]> {
     edge_values(p)
         .chunks(4)
         .map(|c| core::array::from_fn(|k| c[k % c.len()]))
@@ -129,8 +130,8 @@ pub(super) fn edge_vectors(p: &[u64; 4]) -> Vec<[[u64; 4]; 4]> {
 }
 
 /// The integer whose radix-2^29 limbs are `low` (limbs 0 to 7) and `top` (limb 8).
-fn from_limbs29(low: &[u64; 8], top: u64) -> [u64; 4] {
-    let mut out = [0u64; 4];
+fn from_limbs29(low: &[u64; 8], top: u64) -> Limbs {
+    let mut out: Limbs = [0; 4];
     for (i, &limb) in low.iter().chain([&top]).enumerate() {
         let bit = i * BITS as usize;
         let (w, s) = (bit / 64, bit % 64);
@@ -145,10 +146,10 @@ fn from_limbs29(low: &[u64; 8], top: u64) -> [u64; 4] {
 /// Integers below `2p`, the inputs `mul` and `sqr` accept: uniform ones, ones
 /// built from extreme radix-2^29 limbs (which give the largest column sums),
 /// and the edge values.
-pub(super) fn below_2p(p: [u64; 4]) -> BoxedStrategy<[u64; 4]> {
+pub(super) fn below_2p(p: Limbs) -> BoxedStrategy<Limbs> {
     let two_p = add(&p, &p);
     // Every candidate is below 4p, so one subtraction brings it below 2p.
-    let fold = move |x: [u64; 4]| if lt(&x, &two_p) { x } else { sub(&x, &two_p) };
+    let fold = move |x: Limbs| if lt(&x, &two_p) { x } else { sub(&x, &two_p) };
     let limb = prop_oneof![Just(0), Just(1), Just(MASK - 1), Just(MASK), 0..=MASK];
     let top = prop_oneof![
         Just(0),
@@ -158,7 +159,7 @@ pub(super) fn below_2p(p: [u64; 4]) -> BoxedStrategy<[u64; 4]> {
         0..=1u64 << 23
     ];
     prop_oneof![
-        any::<[u64; 4]>().prop_map(fold),
+        any::<Limbs>().prop_map(fold),
         (proptest::array::uniform8(limb), top)
             .prop_map(move |(low, top)| fold(from_limbs29(&low, top))),
         proptest::sample::select(edge_values(&p)),
@@ -167,7 +168,7 @@ pub(super) fn below_2p(p: [u64; 4]) -> BoxedStrategy<[u64; 4]> {
 }
 
 /// Vectors of four integers below `2p`.
-pub(super) fn vector_below_2p(p: [u64; 4]) -> impl Strategy<Value = [[u64; 4]; 4]> {
+pub(super) fn vector_below_2p(p: Limbs) -> impl Strategy<Value = [Limbs; 4]> {
     proptest::array::uniform4(below_2p(p))
 }
 
@@ -186,7 +187,7 @@ pub(super) fn permute<T: Copy>(x: &[T; 4], perm: &[usize; 4]) -> [T; 4] {
 
 /// The largest radix-2^29 limbs of an input below `2p`: limbs 0 to 7 below
 /// 2^29, and limb 8 at most that of `2p - 1`.
-fn max_input_limbs(p: &[u64; 4]) -> [u64; L] {
+fn max_input_limbs(p: &Limbs) -> [u64; L] {
     let top = to29(&sub(&add(p, p), &[1, 0, 0, 0]))[L - 1];
     core::array::from_fn(|i| if i + 1 < L { MASK } else { top })
 }
@@ -197,7 +198,7 @@ fn max_input_limbs(p: &[u64; 4]) -> [u64; L] {
 /// 22), the digit itself in the columns that compute one (`p`'s limb 0 is
 /// 1), and the largest carry. `sqr` sums the same products, with the cross
 /// ones doubled instead of added twice, so the bound covers it too.
-fn max_column_sum(p: &[u64; 4]) -> u128 {
+fn max_column_sum(p: &Limbs) -> u128 {
     let a = max_input_limbs(p).map(u128::from);
     let p29 = pasta_limbs29(p).map(u128::from);
     let digit = u128::from(MASK);
@@ -217,7 +218,7 @@ fn max_column_sum(p: &[u64; 4]) -> u128 {
 }
 
 /// `k x` for a 256-bit `x`, as a 320-bit little-endian integer.
-fn mul_small(x: &[u64; 4], k: u64) -> [u64; 5] {
+fn mul_small(x: &Limbs, k: u64) -> [u64; 5] {
     let mut out = [0; 5];
     let mut carry = 0u128;
     for i in 0..4 {

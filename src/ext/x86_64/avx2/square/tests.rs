@@ -7,16 +7,17 @@ use super::super::tests::{
 };
 use super::sqr;
 use crate::ext::PastaField;
+use crate::limbs::Limbs;
 
 macro_rules! square_tests {
     ($name:ident, $field:ty, $p:expr) => {
         #[test]
         fn $name() {
             type F = $field;
-            const P: [u64; 4] = $p;
+            const P: Limbs = $p;
             // Interprets an integer below 2p as an R'-domain residue, as the
             // arithmetic does.
-            let int = |x: [u64; 4]| F::from_raw(x);
+            let int = |x: Limbs| F::from_raw(x);
             let r_prime_inv = F::from(2).pow_vartime([261]).invert().unwrap();
             for a in edge_vectors(&P) {
                 let sq = sqr::<F>(&pack(&a));
@@ -33,7 +34,7 @@ square_tests!(vesta_base_edges, crate::Fq, P_VESTA);
 /// `sqr` reduces the same product as `mul` of a vector by itself, with the
 /// same digits, so the two agree limb for limb, before any normalization: a
 /// difference is a mistake in the doubled cross products that only `sqr` has.
-fn square_is_mul<F: PastaField>(a: [[u64; 4]; 4]) {
+fn square_is_mul<F: PastaField>(a: [Limbs; 4]) {
     let va = pack(&a);
     assert_eq!(raw_limbs(&sqr::<F>(&va)), raw_limbs(&mul::<F>(&va, &va)));
 }
@@ -52,7 +53,7 @@ proptest::proptest! {
 
 /// The lanes of `sqr` are independent: permuting the lanes of the input
 /// permutes the lanes of the result, limb for limb.
-fn square_lanes_independent<F: PastaField>(a: [[u64; 4]; 4], perm: [usize; 4]) {
+fn square_lanes_independent<F: PastaField>(a: [Limbs; 4], perm: [usize; 4]) {
     let sq = raw_limbs(&sqr::<F>(&pack(&a)));
     let permuted = raw_limbs(&sqr::<F>(&pack(&permute(&a, &perm))));
     assert_eq!(permuted, sq.map(|limb| permute(&limb, &perm)));
