@@ -857,32 +857,39 @@ lazy_static! {
 #[cfg(feature = "sqrt-table")]
 impl SqrtTableHelpers for Fp {
     fn pow_by_t_minus1_over2(&self) -> Self {
-        let r10 = self.square_runtime();
-        let r11 = r10 * self;
-        let r110 = r11.square_runtime();
-        let r111 = r110 * self;
-        let r1001 = r111 * r10;
-        let r1101 = r111 * r110;
-        let ra = self.sqr_n_mul_runtime(129, self);
-        let rb = ra.sqr_n_mul_runtime(7, &r1001);
-        let rc = rb.sqr_n_mul_runtime(7, &r1101);
-        let rd = rc.sqr_n_mul_runtime(4, &r11);
-        let re = rd.sqr_n_mul_runtime(6, &r111);
-        let rf = re.sqr_n_mul_runtime(3, &r111);
-        let rg = rf.sqr_n_mul_runtime(10, &r1001);
-        let rh = rg.sqr_n_mul_runtime(5, &r1001);
-        let ri = rh.sqr_n_mul_runtime(4, &r1001);
-        let rj = ri.sqr_n_mul_runtime(3, &r111);
-        let rk = rj.sqr_n_mul_runtime(4, &r1001);
-        let rl = rk.sqr_n_mul_runtime(5, &r11);
-        let rm = rl.sqr_n_mul_runtime(4, &r111);
-        let rn = rm.sqr_n_mul_runtime(4, &r11);
-        let ro = rn.sqr_n_mul_runtime(6, &r1001);
-        let rp = ro.sqr_n_mul_runtime(5, &r1101);
-        let rq = rp.sqr_n_mul_runtime(4, &r11);
-        let rr = rq.sqr_n_mul_runtime(7, &r111);
-        let rs = rr.sqr_n_mul_runtime(3, &r11);
-        rs.square_runtime() // rt
+        // Addition chain for (t - 1) / 2: 218 squarings + 21 multiplications,
+        // from https://github.com/verifyhash/pasta-addition-chains (MIT).
+        let x2 = self.square_runtime();
+        let x4 = x2.square_runtime();
+        let x5 = x4 * self;
+        let x10 = x5.square_runtime();
+        let x15 = x10 * x5;
+        let x30 = x15.square_runtime();
+        let x60 = x30.square_runtime();
+        let x120 = x60.square_runtime();
+        let x121 = x120 * self;
+        let x241 = x121 * x120;
+        let x482 = x241.square_runtime();
+        let x723 = x482 * x241;
+        let x301 = x241 * x60;
+        let x1024 = x723 * x301;
+        let x2048 = x1024.square_runtime();
+        let x4096 = x2048.square_runtime();
+        let x4217 = x4096 * x121;
+        let mut acc = x4096.sqr_n_mul_runtime(124, &x121);
+        acc = acc.sqr_n_mul_runtime(4, &x241);
+        acc = acc.sqr_n_mul_runtime(8, &x4217);
+        acc = acc.sqr_n_mul_runtime(4, &x723);
+        acc = acc.sqr_n_mul_runtime(4, &x15);
+        acc = acc.sqr_n_mul_runtime(10, self);
+        acc = acc.sqr_n_mul_runtime(9, &x4217);
+        acc = acc.sqr_n_mul_runtime(7, &x4217);
+        acc = acc.sqr_n_mul_runtime(8, &x5);
+        acc = acc.sqr_n_mul_runtime(5, &x723);
+        acc = acc.sqr_n_mul_runtime(11, &x301);
+        acc = acc.sqr_n_mul_runtime(11, &x301);
+        acc = acc.sqr_n_mul_runtime(3, &x723);
+        acc.square_runtime()
     }
 
     fn pow_by_t_minus1_over2_lanes<const K: usize>(x: &[Self; K]) -> [Self; K] {
@@ -892,32 +899,37 @@ impl SqrtTableHelpers for Fp {
             Self::sqr_n_lanes(&mut t, n);
             t
         };
-        let r10 = sqr_n_lanes_of(x, 1);
-        let r11 = mul_lanes(&r10, x);
-        let r110 = sqr_n_lanes_of(&r11, 1);
-        let r111 = mul_lanes(&r110, x);
-        let r1001 = mul_lanes(&r111, &r10);
-        let r1101 = mul_lanes(&r111, &r110);
-        let ra = sqr_n_mul_lanes(x, 129, x);
-        let rb = sqr_n_mul_lanes(&ra, 7, &r1001);
-        let rc = sqr_n_mul_lanes(&rb, 7, &r1101);
-        let rd = sqr_n_mul_lanes(&rc, 4, &r11);
-        let re = sqr_n_mul_lanes(&rd, 6, &r111);
-        let rf = sqr_n_mul_lanes(&re, 3, &r111);
-        let rg = sqr_n_mul_lanes(&rf, 10, &r1001);
-        let rh = sqr_n_mul_lanes(&rg, 5, &r1001);
-        let ri = sqr_n_mul_lanes(&rh, 4, &r1001);
-        let rj = sqr_n_mul_lanes(&ri, 3, &r111);
-        let rk = sqr_n_mul_lanes(&rj, 4, &r1001);
-        let rl = sqr_n_mul_lanes(&rk, 5, &r11);
-        let rm = sqr_n_mul_lanes(&rl, 4, &r111);
-        let rn = sqr_n_mul_lanes(&rm, 4, &r11);
-        let ro = sqr_n_mul_lanes(&rn, 6, &r1001);
-        let rp = sqr_n_mul_lanes(&ro, 5, &r1101);
-        let rq = sqr_n_mul_lanes(&rp, 4, &r11);
-        let rr = sqr_n_mul_lanes(&rq, 7, &r111);
-        let rs = sqr_n_mul_lanes(&rr, 3, &r11);
-        sqr_n_lanes_of(&rs, 1)
+        let x2 = sqr_n_lanes_of(x, 1);
+        let x4 = sqr_n_lanes_of(&x2, 1);
+        let x5 = mul_lanes(&x4, x);
+        let x10 = sqr_n_lanes_of(&x5, 1);
+        let x15 = mul_lanes(&x10, &x5);
+        let x30 = sqr_n_lanes_of(&x15, 1);
+        let x60 = sqr_n_lanes_of(&x30, 1);
+        let x120 = sqr_n_lanes_of(&x60, 1);
+        let x121 = mul_lanes(&x120, x);
+        let x241 = mul_lanes(&x121, &x120);
+        let x482 = sqr_n_lanes_of(&x241, 1);
+        let x723 = mul_lanes(&x482, &x241);
+        let x301 = mul_lanes(&x241, &x60);
+        let x1024 = mul_lanes(&x723, &x301);
+        let x2048 = sqr_n_lanes_of(&x1024, 1);
+        let x4096 = sqr_n_lanes_of(&x2048, 1);
+        let x4217 = mul_lanes(&x4096, &x121);
+        let mut acc = sqr_n_mul_lanes(&x4096, 124, &x121);
+        acc = sqr_n_mul_lanes(&acc, 4, &x241);
+        acc = sqr_n_mul_lanes(&acc, 8, &x4217);
+        acc = sqr_n_mul_lanes(&acc, 4, &x723);
+        acc = sqr_n_mul_lanes(&acc, 4, &x15);
+        acc = sqr_n_mul_lanes(&acc, 10, x);
+        acc = sqr_n_mul_lanes(&acc, 9, &x4217);
+        acc = sqr_n_mul_lanes(&acc, 7, &x4217);
+        acc = sqr_n_mul_lanes(&acc, 8, &x5);
+        acc = sqr_n_mul_lanes(&acc, 5, &x723);
+        acc = sqr_n_mul_lanes(&acc, 11, &x301);
+        acc = sqr_n_mul_lanes(&acc, 11, &x301);
+        acc = sqr_n_mul_lanes(&acc, 3, &x723);
+        sqr_n_lanes_of(&acc, 1)
     }
     fn sqrt_hash_key(&self) -> u32 {
         self.0[0] as u32
@@ -1127,6 +1139,23 @@ fn test_pow_by_t_minus1_over2() {
     // NB: TWO_INV is standing in as a "random" field element
     let v = (Fp::TWO_INV).pow_by_t_minus1_over2();
     assert!(v == ff::Field::pow_vartime(&Fp::TWO_INV, T_MINUS1_OVER2));
+
+    // The scalar and lane-wise chains must agree with the reference on edge
+    // cases and on random elements.
+    use rand::SeedableRng;
+    let mut rng = rand_xorshift::XorShiftRng::from_seed([0x3c; 16]);
+    let mut lanes = [Fp::zero(), Fp::one(), -Fp::one(), Fp::TWO_INV];
+    for _ in 0..16 {
+        for x in lanes {
+            let expected = ff::Field::pow_vartime(&x, T_MINUS1_OVER2);
+            assert_eq!(x.pow_by_t_minus1_over2(), expected);
+        }
+        let batched = Fp::pow_by_t_minus1_over2_lanes(&lanes);
+        for (x, y) in lanes.iter().zip(batched.iter()) {
+            assert_eq!(*y, ff::Field::pow_vartime(x, T_MINUS1_OVER2));
+        }
+        lanes = core::array::from_fn(|_| Fp::random(&mut rng));
+    }
 }
 
 #[test]
